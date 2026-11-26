@@ -1,0 +1,67 @@
+---
+import type { LiveDriver, LiveTeam } from '../data/api';
+import { getLang, useTranslations, localizePath } from '../i18n/utils';
+
+interface Props {
+  team: LiveTeam;
+  drivers: LiveDriver[];
+}
+
+const { team, drivers } = Astro.props;
+const lang = getLang(Astro.currentLocale);
+const t = useTranslations(lang);
+---
+
+<section class="team-band border-t border-white/10 py-5" style={`--team: ${team.baseColor}`}>
+  <!-- Cabecera del equipo -->
+  <header class="flex items-center gap-3 mb-3">
+    <span class="w-1 h-8 bg-[var(--team)]"></span>
+    <span class="font-mono text-sm text-white/30 w-6">{String(team.position).padStart(2, '0')}</span>
+    <img src={`/teams/${team.id}.svg`} alt="" class="w-7 h-7 object-contain" loading="lazy" decoding="async" />
+    <div class="min-w-0 flex-1">
+      <h2 class="font-wide italic uppercase text-[clamp(0.75rem,3.6vw,1rem)] md:text-lg leading-tight" style="color: var(--team)">{team.name}</h2>
+      <p class="text-[9px] uppercase tracking-[0.2em] text-white/40 truncate">{team.fullName}</p>
+    </div>
+    <p class="text-right">
+      <span class="font-mono font-semibold text-base tabular-nums">{team.points}</span>
+      <span class="block text-[8px] font-bold uppercase tracking-[0.25em] text-white/40">{t('common.pts')}</span>
+    </p>
+  </header>
+
+  <!-- Pilotos -->
+  <div class="grid sm:grid-cols-2 gap-1.5">
+    {drivers.map((driver) => {
+      const [first, ...last] = driver.name.split(' ');
+      return (
+        <a href={localizePath(`/drivers/${driver.id}`, lang)} class="group relative flex items-stretch h-36 bg-asphalt overflow-hidden hover:bg-[#1c1c23] transition-colors duration-150">
+          <span class="absolute inset-y-0 left-0 w-[3px] bg-[var(--team)]"></span>
+          <span class="absolute right-2 top-1 font-mono font-bold text-5xl leading-none text-white/[0.06]">{driver.number}</span>
+
+          <div class="relative flex-1 min-w-0 pl-4 pr-1 py-3 flex flex-col">
+            <span class="self-start font-mono font-bold text-[10px] px-1.5 py-0.5 bg-[var(--team)] text-black clip-chevron">#{driver.number}</span>
+            <h3 data-vt-name={`driver-name-${driver.id}`} class="mt-2 uppercase leading-none">
+              <span class="block text-[10px] font-bold tracking-[0.2em] text-white/55">{first}</span>
+              <span class="block font-bold text-base mt-0.5 truncate">{last.join(' ')}</span>
+            </h3>
+            <div class="mt-auto flex gap-3">
+              {[
+                [t('drivers.wins'), driver.wins, false],
+                [t('drivers.podiums'), driver.podiums, false],
+                [t('drivers.titles'), driver.titles, true],
+              ].map(([label, value, isTitles]) => (
+                <div>
+                  <p class="text-[8px] font-bold uppercase tracking-[0.2em] text-white/40">{label}</p>
+                  <p class:list={['font-mono font-semibold text-xs tabular-nums', isTitles && Number(value) > 0 && 'text-amber-400']}>{value}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div class="relative w-24 shrink-0 flex items-end justify-center" data-vt-name={`driver-image-${driver.id}`}>
+            <img src={driver.image} alt={driver.name} loading="lazy" decoding="async" class="max-h-full w-auto object-contain object-bottom group-hover:scale-[1.04] transition-transform duration-300 origin-bottom" />
+          </div>
+        </a>
+      );
+    })}
+  </div>
+</section>

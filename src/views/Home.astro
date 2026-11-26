@@ -1,0 +1,93 @@
+---
+import Layout from '../layouts/Layout.astro';
+import DriversSection from '../components/home/DriversSection.astro';
+import TeamsGrid from '../components/home/TeamsGrid.astro';
+import RegsSection from '../components/home/RegsSection.astro';
+import CalendarSection from '../components/home/CalendarSection.astro';
+import NextRace from '../components/home/NextRace.astro';
+import StandingsTable from '../components/StandingsTable.astro';
+import Title from '../components/Title.astro';
+import { getNextRace } from '../data/api';
+import { getLang, useTranslations, localizePath } from '../i18n/utils';
+
+const lang = getLang(Astro.currentLocale);
+const t = useTranslations(lang);
+const l = (path: string) => localizePath(path, lang);
+const videoSrc = "/videos/intro-f1-2026.mp4";
+const { race, calendar, seasonOver } = await getNextRace(lang);
+const completed = seasonOver ? calendar.length : Math.max(0, race.round - 1);
+---
+
+<Layout title={t('home.pageTitle')}>
+
+    <!-- HERO -->
+    <section class="relative h-[62vh] min-h-[420px] max-h-[640px] w-full overflow-hidden bg-black">
+        <video autoplay loop muted playsinline class="absolute inset-0 w-full h-full object-cover opacity-60">
+            <source src={videoSrc} type="video/mp4" />
+        </video>
+        <div class="absolute inset-0 bg-gradient-to-t from-carbon via-carbon/30 to-carbon/50"></div>
+
+        <div class="wrap relative z-10 h-full flex flex-col justify-end pb-16">
+            <p class="hero-in flex items-center gap-3 text-[10px] font-bold uppercase tracking-[0.35em] text-white/70 mb-3">
+                <span class="h-[2px] w-8 bg-f1-red"></span>
+                {t('home.heroKicker')}
+            </p>
+            <h1 class="hero-in font-wide italic uppercase leading-none tracking-tight text-[clamp(2.25rem,5.5vw,4.25rem)]" style="animation-delay: 0.08s">
+                F1 <span class="text-f1-red">2026</span>
+            </h1>
+            <div class="hero-in mt-4 flex flex-wrap items-center gap-x-8 gap-y-3" style="animation-delay: 0.16s">
+                <p class="text-sm md:text-base font-normal tracking-[0.25em] uppercase text-white/70">{t('home.heroTagline')}</p>
+                <p class="flex items-center gap-2">
+                    <span class="font-mono font-semibold text-base tabular-nums">{String(completed).padStart(2, '0')}<span class="text-white/30">/{calendar.length}</span></span>
+                    <span class="text-[9px] uppercase tracking-[0.25em] text-white/50">{t('home.gpDone')}</span>
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <NextRace />
+
+    <div class="wrap relative z-10 space-y-16 md:space-y-20 pt-14">
+
+        <section id="quick-standings">
+            <Title index="01" title={t('home.standingsTitle')} subtitle={t('home.standingsSubtitle')} href={l('/clasificacion')} linkLabel={t('home.standingsLink')} />
+            <div class="grid lg:grid-cols-2 gap-6 lg:gap-8">
+                <div>
+                    <h3 class="flex items-center gap-2 mb-2 text-[9px] font-bold uppercase tracking-[0.3em] text-white/45"><span class="w-1.5 h-1.5 bg-f1-red rotate-45"></span>{t('home.top5Drivers')}</h3>
+                    <StandingsTable mode="drivers" type="compact" />
+                </div>
+                <div>
+                    <h3 class="flex items-center gap-2 mb-2 text-[9px] font-bold uppercase tracking-[0.3em] text-white/45"><span class="w-1.5 h-1.5 bg-white rotate-45"></span>{t('home.top5Teams')}</h3>
+                    <StandingsTable mode="constructors" type="compact" />
+                </div>
+            </div>
+        </section>
+
+        <section id="podium">
+            <Title index="02" title={t('home.podiumTitle')} subtitle={t('home.podiumSubtitle')} href={l('/pilotos')} linkLabel={t('home.podiumLink')} />
+            <DriversSection />
+        </section>
+
+        <section id="calendar">
+            <Title index="03" title={t('home.calendarTitle')} subtitle={t('home.calendarSubtitle')} href={l('/calendario')} linkLabel={t('home.calendarLink')} />
+            <CalendarSection />
+        </section>
+
+        <section id="teams">
+            <Title index="04" title={t('home.teamsTitle')} subtitle={t('home.teamsSubtitle')} />
+            <TeamsGrid />
+        </section>
+
+        <section id="regulations">
+            <RegsSection />
+        </section>
+    </div>
+
+</Layout>
+
+<style>
+    .hero-in { animation: hero-in 0.7s var(--ease-race) both; }
+    @keyframes hero-in {
+        from { opacity: 0; transform: translateY(14px); }
+    }
+</style>

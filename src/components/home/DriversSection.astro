@@ -1,67 +1,43 @@
 ---
-import { DRIVERS, TEAMS } from "../../data/data";
+import { getDriverStandings, getTeams } from "../../data/api";
+import { getLang, useTranslations, localizePath } from '../../i18n/utils';
 
-const featured = [...DRIVERS]
-    .sort((a, b) => b.wins - a.wins)
-    .slice(0, 3);
+const lang = getLang(Astro.currentLocale);
+const t = useTranslations(lang);
+const l = (path: string) => localizePath(path, lang);
+const [standings, TEAMS] = await Promise.all([getDriverStandings(), getTeams()]);
+const top3 = standings.slice(0, 3);
+// Orden visual de podio: P2 · P1 · P3
+const podium = [top3[1], top3[0], top3[2]].filter(Boolean);
+const heights: Record<number, string> = { 1: 'md:h-[19rem]', 2: 'md:h-[17rem]', 3: 'md:h-[15.5rem]' };
 ---
-<section id="drivers">
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-        {featured.map(d => (
-            <a 
-                href={`/drivers/${d.id}`}
-                class="group relative bg-white/5 p-8 rounded-2xl border-b-4 transition-all hover:bg-white/10 overflow-hidden block" 
-                style={`border-color: ${TEAMS[d.teamId].baseColor}`}
-            >
-                
-                {d.titles > 0 && (
-                    <div class="absolute top-4 left-4 z-30 bg-yellow-500 text-black px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-tighter flex items-center gap-1">
-                        <span>🏆</span> {d.titles} {d.titles === 1 ? 'Title' : 'Titles'}
-                    </div>
-                )}
 
-                <span class="text-7xl font-black opacity-10 absolute top-4 right-6 italic group-hover:scale-110 transition-transform">
-                    {d.number}
-                </span>
+<div class="grid grid-cols-1 sm:grid-cols-3 items-end gap-2" data-reveal>
+  {podium.map((d) => {
+    const team = TEAMS[d.teamId] ?? { name: '', baseColor: '#888' };
+    const pos = d.position || standings.indexOf(d) + 1;
+    return (
+      <a
+        href={l(`/drivers/${d.id}`)}
+        style={`--team: ${team.baseColor}`}
+        class:list={['group relative flex flex-col justify-end h-60 overflow-hidden bg-asphalt', heights[pos], pos === 1 && 'order-first sm:order-none']}
+      >
+        <span class="absolute inset-0 bg-gradient-to-t from-[var(--team)]/50 to-transparent"></span>
+        <span class="absolute top-2 right-3 font-mono font-bold text-6xl leading-none text-white/10">{d.number}</span>
 
-                <div 
-                    class="relative h-64 mb-6 flex items-center justify-center"
-                    transition:name={`driver-image-${d.id}`}
-                >
-                    <img 
-                        src={`/drivers/${d.id}.png`} 
-                        alt={d.name}
-                        class="h-full object-contain z-10 drop-shadow-[0_10px_20px_rgba(0,0,0,0.5)] group-hover:scale-105 transition-transform duration-500"
-                    />
-                    <div class="absolute inset-0 rounded-full blur-3xl opacity-20 scale-75" style={`background-color: ${TEAMS[d.teamId].baseColor}`}></div>
-                </div>
+        <div class="absolute inset-x-0 bottom-16 top-4 flex items-end justify-center" data-vt-name={`driver-image-${d.id}`}>
+          <img src={d.image} alt={d.name} loading="lazy" decoding="async" class="max-h-full w-auto object-contain object-bottom group-hover:scale-[1.03] transition-transform duration-300 origin-bottom" />
+        </div>
 
-                <div class="relative z-20">
-                    <p class="font-bold text-xs uppercase tracking-widest mb-1" style={`color: ${TEAMS[d.teamId].baseColor}`}>
-                        {TEAMS[d.teamId].name}
-                    </p>
-                    <h3 class="text-3xl font-black italic uppercase mb-4 text-white">{d.name}</h3>
-
-                    <div class="grid grid-cols-4 gap-2 border-t border-white/10 pt-4 text-white">
-                        <div class="text-center">
-                            <p class="text-[9px] uppercase opacity-50">Titles</p>
-                            <p class="text-lg font-bold text-yellow-500">{d.titles}</p>
-                        </div>
-                        <div class="text-center">
-                            <p class="text-[9px] uppercase opacity-50">Wins</p>
-                            <p class="text-lg font-bold">{d.wins}</p>
-                        </div>
-                        <div class="text-center">
-                            <p class="text-[9px] uppercase opacity-50">Podiums</p>
-                            <p class="text-lg font-bold">{d.podiums}</p>
-                        </div>
-                        <div class="text-center">
-                            <p class="text-[9px] uppercase opacity-50">Entries</p>
-                            <p class="text-lg font-bold">{d.entries}</p>
-                        </div>
-                    </div>
-                </div>
-            </a>
-        ))}
-    </div>
-</section>
+        <div class:list={['relative flex items-center justify-between gap-3 px-3 py-2.5', pos === 1 ? 'bg-f1-red' : 'bg-panel']}>
+          <div class="min-w-0">
+            <p class:list={['text-[8px] font-bold uppercase tracking-[0.25em]', 'text-white/60']}>{team.name}</p>
+            <h3 class="font-bold uppercase text-base leading-tight truncate">{d.name.split(' ').slice(1).join(' ')}</h3>
+            <p class:list={['text-[10px] font-mono tabular-nums', pos === 1 ? 'text-white/85' : 'text-white/55']}>{d.points} {t('common.pts')} · {d.seasonWins} {d.seasonWins === 1 ? t('home.win') : t('home.wins')}</p>
+          </div>
+          <span class="font-mono font-bold text-2xl leading-none shrink-0">P{pos}</span>
+        </div>
+      </a>
+    );
+  })}
+</div>

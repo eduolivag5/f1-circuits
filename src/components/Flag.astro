@@ -1,0 +1,33 @@
+---
+/**
+ * Bandera de un país a partir de su código ISO (ES, GB…). Usa la copia local de
+ * public/flags (ver scripts/copy-flags.mjs) y, si no existe, el CDN de flag-icons.
+ */
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+
+interface Props {
+  code: string;
+  /** Nombre del país para el texto alternativo. */
+  label?: string;
+  class?: string;
+}
+
+const { code, label = code, class: className = '' } = Astro.props;
+const c = code?.toLowerCase();
+const local = c && existsSync(path.join(process.cwd(), 'public', 'flags', `${c}.svg`));
+const src = !c ? null : local ? `/flags/${c}.svg` : `https://flagicons.lipis.dev/flags/4x3/${c}.svg`;
+---
+
+{src && (
+  <img
+    src={src}
+    alt={label}
+    title={label}
+    width="16"
+    height="12"
+    loading="lazy"
+    decoding="async"
+    class:list={['inline-block w-4 h-3 object-cover shrink-0 shadow-[0_0_0_1px_rgba(255,255,255,0.12)]', className]}
+  />
+)}

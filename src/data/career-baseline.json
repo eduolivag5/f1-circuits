@@ -1,0 +1,188 @@
+{
+  "season": 2025,
+  "generatedAt": "2026-11-26T09:58:26.882Z",
+  "drivers": {
+    "albon": {
+      "debut": 2019,
+      "entries": 129,
+      "wins": 0,
+      "podiums": 2,
+      "titles": 0
+    },
+    "alonso": {
+      "debut": 2001,
+      "entries": 428,
+      "wins": 32,
+      "podiums": 106,
+      "titles": 2
+    },
+    "antonelli": {
+      "debut": 2025,
+      "entries": 24,
+      "wins": 0,
+      "podiums": 3,
+      "titles": 0
+    },
+    "arvid_lindblad": {
+      "debut": 2026,
+      "entries": 0,
+      "wins": 0,
+      "podiums": 0,
+      "titles": 0
+    },
+    "bearman": {
+      "debut": 2024,
+      "entries": 27,
+      "wins": 0,
+      "podiums": 0,
+      "titles": 0
+    },
+    "bortoleto": {
+      "debut": 2025,
+      "entries": 24,
+      "wins": 0,
+      "podiums": 0,
+      "titles": 0
+    },
+    "bottas": {
+      "debut": 2013,
+      "entries": 247,
+      "wins": 10,
+      "podiums": 67,
+      "titles": 0
+    },
+    "colapinto": {
+      "debut": 2024,
+      "entries": 27,
+      "wins": 0,
+      "podiums": 0,
+      "titles": 0
+    },
+    "doohan": {
+      "debut": 2024,
+      "entries": 7,
+      "wins": 0,
+      "podiums": 0,
+      "titles": 0
+    },
+    "gasly": {
+      "debut": 2017,
+      "entries": 178,
+      "wins": 1,
+      "podiums": 5,
+      "titles": 0
+    },
+    "hadjar": {
+      "debut": 2025,
+      "entries": 24,
+      "wins": 0,
+      "podiums": 1,
+      "titles": 0
+    },
+    "hamilton": {
+      "debut": 2007,
+      "entries": 380,
+      "wins": 105,
+      "podiums": 202,
+      "titles": 7
+    },
+    "hulkenberg": {
+      "debut": 2010,
+      "entries": 254,
+      "wins": 0,
+      "podiums": 1,
+      "titles": 0
+    },
+    "lawson": {
+      "debut": 2023,
+      "entries": 35,
+      "wins": 0,
+      "podiums": 0,
+      "titles": 0
+    },
+    "leclerc": {
+      "debut": 2018,
+      "entries": 173,
+      "wins": 8,
+      "podiums": 50,
+      "titles": 0
+    },
+    "max_verstappen": {
+      "debut": 2015,
+      "entries": 233,
+      "wins": 71,
+      "podiums": 127,
+      "titles": 4
+    },
+    "norris": {
+      "debut": 2019,
+      "entries": 152,
+      "wins": 11,
+      "podiums": 44,
+      "titles": 1
+    },
+    "ocon": {
+      "debut": 2016,
+      "entries": 180,
+      "wins": 1,
+      "podiums": 4,
+      "titles": 0
+    },
+    "perez": {
+      "debut": 2011,
+      "entries": 283,
+      "wins": 6,
+      "podiums": 39,
+      "titles": 0
+    },
+    "piastri": {
+      "debut": 2023,
+      "entries": 70,
+      "wins": 9,
+      "podiums": 26,
+      "titles": 0
+    },
+    "rafael_camara": {
+      "debut": 2026,
+      "entries": 0,
+      "wins": 0,
+      "podiums": 0,
+      "titles": 0
+    },
+    "russell": {
+      "debut": 2019,
+      "entries": 152,
+      "wins": 5,
+      "podiums": 24,
+      "titles": 0
+    },
+    "ryo_hirakawa": {
+      "debut": 2026,
+      "entries": 0,
+      "wins": 0,
+      "podiums": 0,
+      "titles": 0
+    },
+    "sainz": {
+      "debut": 2015,
+      "entries": 232,
+      "wins": 4,
+      "podiums": 29,
+      "titles": 0
+    },
+    "stroll": {
+      "debut": 2017,
+      "entries": 191,
+      "wins": 0,
+      "podiums": 3,
+      "titles": 0
+    },
+    "tsunoda": {
+      "debut": 2021,
+      "entries": 114,
+      "wins": 0,
+      "podiums": 0,
+      "titles": 0
+    }
+  }
+}

@@ -1,0 +1,11 @@
+---
+// El contenido está en src/views/Circuit.astro (compartido por ambos idiomas)
+import Circuit from '../../../views/Circuit.astro';
+import { circuitPaths } from '../../../views/paths';
+
+export function getStaticPaths() {
+  return circuitPaths('en');
+}
+---
+
+<Circuit {...Astro.props} />

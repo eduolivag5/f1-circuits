@@ -1,31 +1,42 @@
 ---
-import { REGULATIONS } from "../../data/data";
+import { getRegulations } from "../../data/regulations2026";
+import { getLang, useTranslations, localizePath } from '../../i18n/utils';
+
+const lang = getLang(Astro.currentLocale);
+const t = useTranslations(lang);
+const l = (path: string) => localizePath(path, lang);
+const { sections } = getRegulations(lang);
 ---
-<section class="py-32 text-white overflow-hidden relative">
-    <div class="absolute top-0 right-0 p-10 opacity-5 pointer-events-none">
-        <span class="text-[200px] font-black italic uppercase leading-none">2026</span>
-    </div>
 
-    <div class="max-w-[1400px] mx-auto px-6 grid lg:grid-cols-2 gap-16 items-center relative z-10">
-        <div>
-            <h2 class="text-7xl md:text-8xl font-black italic uppercase leading-[0.85] tracking-tighter mb-4">
-                The New<br/><span class="text-f1-red">Era</span>
-            </h2>
-            <div class="w-24 h-2 bg-f1-red mb-8"></div>
-            <p class="text-white/40 font-bold uppercase tracking-[4px] text-sm">Technical Regulations</p>
-        </div>
+<section class="grid lg:grid-cols-[0.8fr_1.2fr] gap-8 lg:gap-14" data-reveal>
+  <div>
+    <p class="text-[9px] font-bold uppercase tracking-[0.3em] text-f1-red mb-2">{t('home.regsKicker')}</p>
+    <h2 class="font-wide italic uppercase text-[clamp(1.1rem,6vw,1.5rem)] md:text-3xl leading-none tracking-tight">
+      {t('home.regsTitle1')} <span class="text-f1-red">{t('home.regsTitle2')}</span>
+    </h2>
+    <div class="h-[2px] w-12 bg-f1-red mt-4"></div>
+    <p class="mt-4 text-sm text-white/50 max-w-sm leading-relaxed">
+      {t('home.regsIntro')}
+    </p>
+    <a href={l('/regulaciones')} class="group mt-5 inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.2em] text-white/70 hover:text-white transition-colors">
+      {t('home.regsLink')}
+      <svg class="w-3.5 h-3.5 text-f1-red group-hover:translate-x-0.5 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+    </a>
+  </div>
 
-        <div class="space-y-12">
-            {REGULATIONS.map(r => (
-                <div class="group border-l-2 border-white/10 hover:border-f1-red pl-8 transition-all duration-500">
-                    <h4 class="font-black uppercase text-2xl tracking-tight group-hover:translate-x-2 transition-transform duration-300">
-                        {r.title}
-                    </h4>
-                    <p class="text-white/50 italic mt-2 text-lg leading-relaxed max-w-md">
-                        {r.desc}
-                    </p>
-                </div>
-            ))}
-        </div>
-    </div>
+  <!-- Resumen enlazado a cada sección de /regulaciones -->
+  <ol class="border-t border-white/10">
+    {sections.slice(0, 4).map((s, i) => (
+      <li>
+        <a href={l(`/regulaciones#${s.id}`)} class="group flex items-start gap-4 py-3.5 border-b border-white/10 hover:bg-white/[0.03] transition-colors">
+          <span class="font-mono font-semibold text-sm leading-6 text-white/30 group-hover:text-f1-red w-7 shrink-0">{String(i + 1).padStart(2, '0')}</span>
+          <span class="flex-1">
+            <span class="block font-bold uppercase text-sm leading-6 tracking-wide">{s.title}</span>
+            <span class="block text-xs text-white/45">{s.lead}</span>
+          </span>
+          <svg class="w-3.5 h-3.5 mt-1.5 shrink-0 text-f1-red group-hover:translate-x-0.5 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+        </a>
+      </li>
+    ))}
+  </ol>
 </section>

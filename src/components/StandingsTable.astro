@@ -1,5 +1,6 @@
 ---
-import { DRIVERS, TEAMS } from '../data/data';
+import { getDriverStandings, getTeams } from '../data/api';
+import { getLang, useTranslations, localizePath } from '../i18n/utils';
 
 interface Props {
   type?: 'full' | 'compact';
@@ -9,108 +10,154 @@ interface Props {
 const { type = 'full', mode = 'drivers' } = Astro.props;
 const isCompact = type === 'compact';
 const isDrivers = mode === 'drivers';
+const lang = getLang(Astro.currentLocale);
+const t = useTranslations(lang);
 
-// --- LÓGICA DE DATOS ---
-let displayData = [];
+const TEAMS = await getTeams();
+const FALLBACK_TEAM = { name: '', fullName: '', baseColor: '#888888' };
 
-if (isDrivers) {
-  displayData = [...DRIVERS]
-    .sort((a, b) => (b.points || 0) - (a.points || 0) || (a.rank2025 || 99) - (b.rank2025 || 99))
-    .slice(0, isCompact ? 5 : undefined)
-    .map(d => {
-      const nameParts = d.name.split(' ');
-      return {
-        id: d.id,
-        nameMain: nameParts.slice(1).join(' '),
-        nameSub: nameParts[0],
-        points: d.points || 0,
-        team: TEAMS[d.teamId],
-        image: `/drivers/${d.id}.png`,
-        href: `/drivers/${d.id}` // URL dinámica
-      };
-    });
-} else {
-  const teamStats = Object.keys(TEAMS).map(teamId => {
-    const teamPoints = DRIVERS
-      .filter(d => d.teamId === teamId)
-      .reduce((acc, curr) => acc + (curr.points || 0), 0);
-    
-    return {
-      id: teamId,
-      nameMain: TEAMS[teamId].name,
-      nameSub: TEAMS[teamId].fullName,
-      points: teamPoints,
-      team: TEAMS[teamId],
-      image: `/teams/${teamId}.svg`,
-      href: `#` // O /teams/${teamId} si creas esa página
-    };
-  });
-
-  displayData = teamStats
-    .sort((a, b) => b.points - a.points || a.team.rank2025 - b.team.rank2025)
-    .slice(0, isCompact ? 5 : undefined);
+interface Row {
+  id: string;
+  code: string;
+  nameMain: string;
+  nameSub: string;
+  points: number;
+  team: { name: string; fullName: string; baseColor: string };
+  image: string;
+  href?: string;
 }
 
-const CELL_CLASS = "py-4 px-6";
+let rows: Row[];
+if (isDrivers) {
+  rows = (await getDriverStandings()).map((d) => {
+    const parts = d.name.split(' ');
+    return {
+      id: d.id,
+      code: d.code,
+      nameMain: parts.slice(1).join(' '),
+      nameSub: parts[0],
+      points: d.points,
+      team: TEAMS[d.teamId] ?? FALLBACK_TEAM,
+      image: d.image,
+      href: localizePath(`/drivers/${d.id}`, lang),
+    };
+  });
+} else {
+  rows = Object.values(TEAMS)
+    .sort((a, b) => a.position - b.position || b.points - a.points)
+    .map((t) => ({
+      id: t.id,
+      code: t.name.slice(0, 3).toUpperCase(),
+      nameMain: t.name,
+      nameSub: t.fullName,
+      points: t.points,
+      team: t,
+      image: `/teams/${t.id}.svg`,
+    }));
+}
+
+if (isCompact) rows = rows.slice(0, 5);
+const leader = Math.max(1, rows[0]?.points ?? 1);
 ---
 
-<div class="w-full">
-  <div class="overflow-hidden rounded-xl border border-white/10 bg-zinc-900/40">
-    <table class="w-full text-left border-separate border-spacing-0">
-      <thead>
-        <tr class="bg-white/5 text-[10px] uppercase tracking-[0.2em] text-white/40">
-          <th class={CELL_CLASS}>Pos</th>
-          <th class={CELL_CLASS}>{isDrivers ? 'Driver' : 'Team'}</th>
-          {isDrivers && !isCompact && <th class={`${CELL_CLASS} hidden md:table-cell`}>Team</th>}
-          <th class={`${CELL_CLASS} text-right`}>PTS</th>
-        </tr>
-      </thead>
-      <tbody>
-        {displayData.map((item, i) => (
-          <tr class="group border-b border-white/5 last:border-0 hover:bg-white/[0.05] transition-all relative">
-            <td class={`${CELL_CLASS} font-mono text-lg italic font-black text-white/20 group-hover:text-[#e10600] transition-colors`}>
-              {(i + 1).toString().padStart(2, '0')}
-            </td>
-            
-            <td class={CELL_CLASS}>
-              <a href={item.href} class="flex items-center gap-4 outline-none">
-                <div class="w-1 h-10 rounded-full" style={`background-color: ${item.team.baseColor}`} />
-                
-                {!isCompact && (
-                  <div 
-                    class={`relative hidden sm:block overflow-hidden ${isDrivers ? 'w-12 h-12 rounded-full bg-white/5' : 'w-16 h-10 object-contain'}`}
-                    transition:name={`driver-image-${item.id}`}
-                  >
-                    <img 
-                      src={item.image} 
-                      alt="" 
-                      class={`w-full h-full ${isDrivers ? 'object-cover object-top scale-110' : 'p-1 object-contain'} group-hover:scale-125 transition-transform duration-500`}
-                      loading="lazy"
-                    />
-                  </div>
+<div class:list={['tower', isCompact && 'bg-asphalt/70']} data-reveal>
+  {!isCompact && (
+    <div class="hidden md:grid tower-grid px-3 pb-2 text-[9px] font-bold uppercase tracking-[0.25em] text-white/30 border-b border-white/10">
+      <span>{t('table.pos')}</span>
+      <span></span>
+      <span>{isDrivers ? t('table.driver') : t('table.team')}</span>
+      <span class="hidden lg:block">{isDrivers ? t('table.team') : ''}</span>
+      <span>{t('table.points')}</span>
+      <span class="text-right">{t('table.gap')}</span>
+    </div>
+  )}
+
+  <ol>
+    {rows.map((row, i) => {
+      const pos = i + 1;
+      const Tag = row.href ? 'a' : 'div';
+      return (
+        <li style={`--team: ${row.team.baseColor}; --ratio: ${row.points / leader}`}>
+          <Tag
+            href={row.href}
+            class:list={[
+              'grid items-center gap-x-3 border-b border-white/[0.06] hover:bg-white/[0.04] transition-colors duration-150',
+              isCompact ? 'compact-grid px-2.5 py-1.5' : 'tower-grid px-3 py-2',
+            ]}
+          >
+            <span class:list={[
+              'flex items-center justify-center font-mono font-bold text-xs tabular-nums h-6 w-8 clip-chevron',
+              pos === 1 ? 'bg-f1-red text-white' : pos <= 3 ? 'bg-white/15 text-white' : 'bg-white/[0.06] text-white/70',
+            ]}>
+              {pos}
+            </span>
+
+            <span class="h-5 w-[3px] bg-[var(--team)] skew-x-[-12deg]"></span>
+
+            <span class="flex items-center gap-2.5 min-w-0">
+              {!isCompact && (
+                <span
+                  class:list={['hidden sm:block shrink-0 overflow-hidden', isDrivers ? 'w-8 h-8 rounded-full bg-white/5' : 'w-8 h-6']}
+                  data-vt-name={isDrivers ? `driver-image-${row.id}` : undefined}
+                >
+                  <img src={row.image} alt="" loading="lazy" decoding="async" class:list={['w-full h-full', isDrivers ? 'object-cover object-top scale-110' : 'object-contain']} />
+                </span>
+              )}
+              <span class="min-w-0 flex items-baseline gap-2">
+                {isCompact ? (
+                  <>
+                    <span class="font-mono font-bold text-xs">{row.code}</span>
+                    <span class="text-[9px] uppercase tracking-wider text-white/40 truncate">{isDrivers ? row.team.name : row.nameSub}</span>
+                  </>
+                ) : (
+                  <>
+                    <span class="hidden md:inline text-[10px] uppercase tracking-wider text-white/40">{row.nameSub}</span>
+                    <span class="font-bold uppercase text-sm truncate">{row.nameMain}</span>
+                  </>
                 )}
+              </span>
+            </span>
 
-                <div>
-                  <p class="text-white font-bold leading-none uppercase italic tracking-tighter group-hover:text-[#e10600] group-hover:translate-x-1 transition-all">
-                    {item.nameMain}
-                  </p>
-                  <p class="text-[10px] text-white/40 uppercase mt-1 tracking-widest">{item.nameSub}</p>
-                </div>
-              </a>
-            </td>
-
-            {isDrivers && !isCompact && (
-              <td class={`${CELL_CLASS} hidden md:table-cell`}>
-                <span class="text-xs text-white/60 uppercase italic">{item.team.name}</span>
-              </td>
+            {!isCompact && (
+              <span class="hidden lg:block text-[10px] uppercase tracking-wider text-white/45 truncate">{isDrivers ? row.team.name : ''}</span>
             )}
 
-            <td class={`${CELL_CLASS} text-right font-mono font-bold text-white group-hover:text-[#e10600] text-xl transition-colors`}>
-              {item.points}<span class="text-[10px] text-white/40 uppercase ml-1">pts</span>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  </div>
+            <span class="flex items-center gap-3">
+              {!isCompact && (
+                <span class="hidden md:block flex-1 h-1 bg-white/[0.06] overflow-hidden">
+                  <span class="bar block h-full bg-[var(--team)] origin-left"></span>
+                </span>
+              )}
+              <span class="font-mono font-semibold text-sm tabular-nums min-w-[3ch] text-right">{row.points}</span>
+            </span>
+
+            {!isCompact && (
+              <span class="text-right font-mono text-[10px] text-white/40 tabular-nums">
+                {pos === 1 ? t('table.leader') : `-${leader - row.points}`}
+              </span>
+            )}
+          </Tag>
+        </li>
+      );
+    })}
+  </ol>
 </div>
+
+<style>
+  .tower-grid { grid-template-columns: 2rem 3px minmax(0, 1fr) 3.5rem 3.5rem; }
+  .compact-grid { grid-template-columns: 2rem 3px minmax(0, 1fr) auto; }
+
+  @media (min-width: 768px) {
+    .tower-grid { grid-template-columns: 2rem 3px minmax(0, 1.4fr) minmax(0, 1.4fr) 4.5rem; }
+  }
+  @media (min-width: 1024px) {
+    .tower-grid { grid-template-columns: 2rem 3px minmax(0, 1.5fr) minmax(0, 0.8fr) minmax(0, 1.4fr) 4.5rem; }
+  }
+
+  /* Las barras crecen una sola vez, cuando la tabla entra en pantalla */
+  .bar {
+    transform: scaleX(0);
+    transition: transform 0.7s var(--ease-race) 0.05s;
+  }
+  .is-visible .bar { transform: scaleX(var(--ratio)); }
+</style>

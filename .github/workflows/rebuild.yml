@@ -1,0 +1,29 @@
+# Reconstruye la web periódicamente para que los datos de la API de F1
+# (clasificaciones, calendario, estadísticas) se actualicen tras cada Gran Premio.
+#
+# Configuración: en GitHub > Settings > Secrets and variables > Actions, crea el
+# secreto DEPLOY_HOOK_URL con la URL del "deploy hook" de tu hosting:
+#   - Vercel:  Project Settings > Git > Deploy Hooks
+#   - Netlify: Site configuration > Build & deploy > Build hooks
+#   - Cloudflare Pages: Settings > Builds & deployments > Deploy hooks
+name: Rebuild with fresh F1 data
+
+on:
+  schedule:
+    # Lunes y martes a las 08:00 UTC (la API suele tener los resultados pocas horas después de la carrera)
+    - cron: '0 8 * * 1,2'
+  workflow_dispatch: # permite lanzarlo a mano desde la pestaña Actions
+
+jobs:
+  trigger-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger deploy hook
+        env:
+          DEPLOY_HOOK_URL: ${{ secrets.DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$DEPLOY_HOOK_URL" ]; then
+            echo "::error::Falta el secreto DEPLOY_HOOK_URL"
+            exit 1
+          fi
+          curl --fail -sS -X POST "$DEPLOY_HOOK_URL"

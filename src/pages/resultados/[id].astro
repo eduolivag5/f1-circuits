@@ -1,0 +1,11 @@
+---
+// El contenido está en src/views/Results.astro (compartido por ambos idiomas)
+import Results from '../../views/Results.astro';
+import { resultsPaths } from '../../views/paths';
+
+export function getStaticPaths() {
+  return resultsPaths('es');
+}
+---
+
+<Results {...Astro.props} />

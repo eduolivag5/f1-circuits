@@ -1,0 +1,272 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Flag from '../components/Flag.astro';
+import { getTeams, type LiveCircuit, type RaceWeekend, type ResultRow } from '../data/api';
+import { getLang, useTranslations, localizePath } from '../i18n/utils';
+
+interface Props {
+    circuit: LiveCircuit;
+    weekend: RaceWeekend;
+    total: number;
+    prev: LiveCircuit | null;
+    next: LiveCircuit | null;
+    /** Foto de cada piloto por ID local. */
+    photos: Record<string, string>;
+}
+
+const { circuit, weekend, total, prev, next, photos } = Astro.props;
+const lang = getLang(Astro.currentLocale);
+const t = useTranslations(lang);
+const l = (path: string) => localizePath(path, lang);
+const TEAMS = await getTeams();
+const teamColor = (id: string) => TEAMS[id]?.baseColor ?? '#888888';
+
+const race = weekend.race;
+const winner = race[0];
+const winnerLaps = winner?.laps ?? 0;
+const isClassified = (r: ResultRow) => /^\d+$/.test(r.positionText);
+/** Abreviatura para la columna de posición de quien no terminó clasificado. */
+const shortStatus: Record<string, string> = { R: 'DNF', D: 'DSQ', E: 'DSQ', W: 'DNS', F: 'DNQ', N: 'NC' };
+
+/** Tiempo, diferencia, vueltas perdidas o motivo de abandono, ya traducido. */
+function resultText(r: ResultRow): string {
+    if (isClassified(r)) {
+        if (r.time) return r.position === 1 ? r.time : r.time.startsWith('+') ? r.time : `+${r.time}`;
+        const behind = winnerLaps - r.laps;
+        if (behind > 0) return `+${behind} ${behind === 1 ? t('results.lap') : t('results.lapsPlural')}`;
+        return r.status;
+    }
+    switch (r.positionText) {
+        case 'R': return t('results.status.retired');
+        case 'D':
+        case 'E': return t('results.status.dsq');
+        case 'W': return t('results.status.dns');
+        case 'F': return t('results.status.withdrawn');
+        case 'N': return t('results.status.nc');
+        default: return /did not start/i.test(r.status) ? t('results.status.dns') : r.status;
+    }
+}
+
+const qualifying = weekend.qualifying;
+const pole = qualifying?.[0] ?? race.find((r) => r.grid === 1);
+const poleTime = qualifying?.[0] ? qualifying[0].q3 ?? qualifying[0].q2 ?? qualifying[0].q1 : undefined;
+const fastest = race.find((r) => r.fastestLapRank === 1);
+const retirements = race.filter((r) => !isClassified(r)).length;
+
+const facts = [
+    { label: t('results.winner'), value: winner?.code ?? '—', sub: winner?.time, color: winner && teamColor(winner.teamId) },
+    { label: t('results.pole'), value: pole?.code ?? '—', sub: poleTime, color: pole && teamColor(pole.teamId) },
+    { label: t('results.fastestLap'), value: fastest?.code ?? '—', sub: fastest?.fastestLapTime, color: fastest && teamColor(fastest.teamId), purple: true },
+    { label: t('results.laps'), value: String(winnerLaps || '—') },
+    { label: t('results.retirements'), value: String(retirements) },
+];
+
+// Podio en orden visual P2 · P1 · P3
+const podium = [race[1], race[0], race[2]].filter(Boolean);
+
+const tabs = [
+    { id: 'race', label: t('results.tabRace'), rows: race },
+    ...(weekend.sprint?.length ? [{ id: 'sprint', label: t('results.tabSprint'), rows: weekend.sprint }] : []),
+    ...(qualifying?.length ? [{ id: 'qualifying', label: t('results.tabQualifying'), rows: qualifying }] : []),
+];
+---
+
+<Layout title={t('results.pageTitle', { name: circuit.name })}>
+    <!-- CABECERA -->
+    <header class="wrap pt-20 md:pt-24 pb-6 grid grid-cols-1 md:grid-cols-[1fr_auto] gap-6 items-end">
+        <div class="min-w-0">
+            <div class="r-in flex flex-wrap items-center gap-2 mb-3">
+                <span class="bg-f1-red text-white px-2 py-0.5 font-mono font-bold text-[10px] clip-chevron uppercase">{t('results.kicker', { round: circuit.round, total })}</span>
+                <span class="flex items-center gap-1.5 text-white/50 text-[10px] font-bold uppercase tracking-[0.25em]">
+                    <Flag code={circuit.countryCode} label={circuit.country} class="w-5 h-[15px]" />{circuit.location} · <span class="font-mono normal-case tracking-normal">{circuit.date}</span>
+                </span>
+            </div>
+            <h1 class="font-wide italic uppercase text-[clamp(1rem,5.1vw,2.75rem)] md:text-[clamp(1.6rem,3.4vw,2.75rem)] leading-none tracking-tight" transition:name={`title-${circuit.id}`}>
+                {circuit.name}
+            </h1>
+            <div class="r-in mt-4 flex flex-wrap items-center gap-3" style="animation-delay: 0.06s">
+                <div class="h-[2px] w-10 bg-f1-red"></div>
+                <p class="text-white/45 uppercase tracking-[0.25em] text-[10px] font-bold">{t('results.subtitle')}</p>
+            </div>
+        </div>
+
+        <!-- Trazado + botón al circuito -->
+        <a href={l(`/circuit/${circuit.id}`)} class="group r-in flex items-center gap-4 bg-asphalt hover:bg-white/[0.08] transition-colors duration-150 pl-4 pr-3 py-3 self-start md:self-end" style="animation-delay: 0.1s">
+            {circuit.trackImage && (
+                <img src={circuit.trackImage} alt="" class="h-14 w-auto object-contain brightness-0 invert opacity-80" transition:name={`track-${circuit.id}`} />
+            )}
+            <span class="flex flex-col">
+                <span class="text-[9px] font-bold uppercase tracking-[0.25em] text-white/40">{circuit.specs.length !== '—' ? circuit.specs.length : circuit.location}</span>
+                <span class="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em]">
+                    {t('results.viewCircuit')}
+                    <svg class="w-3.5 h-3.5 text-f1-red group-hover:translate-x-0.5 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                </span>
+            </span>
+        </a>
+    </header>
+
+    {race.length === 0 ? (
+        <p class="wrap text-white/50">{t('results.noData')}</p>
+    ) : (
+        <>
+            <!-- PODIO -->
+            <section class="wrap grid grid-cols-3 items-end gap-1.5 sm:gap-2" data-reveal>
+                {podium.map((r) => (
+                    <a
+                        href={l(`/drivers/${r.driverId}`)}
+                        style={`--team: ${teamColor(r.teamId)}`}
+                        class:list={['group relative flex flex-col justify-end overflow-hidden bg-asphalt', r.position === 1 ? 'h-52 sm:h-64' : r.position === 2 ? 'h-44 sm:h-56' : 'h-40 sm:h-52']}
+                    >
+                        <span class="absolute inset-0 bg-gradient-to-t from-[var(--team)]/45 to-transparent"></span>
+                        <span class="absolute top-2 left-2 sm:left-3 font-mono font-bold text-2xl sm:text-4xl leading-none text-white/15">P{r.position}</span>
+                        {photos[r.driverId] && (
+                            <img src={photos[r.driverId]} alt={r.name} loading="lazy" decoding="async" class="absolute inset-x-0 bottom-14 sm:bottom-16 mx-auto max-h-[60%] w-auto object-contain object-bottom group-hover:scale-[1.03] transition-transform duration-300 origin-bottom" />
+                        )}
+                        <div class:list={['relative px-2 sm:px-3 py-2', r.position === 1 ? 'bg-f1-red' : 'bg-panel']}>
+                            <p class="font-bold uppercase text-xs sm:text-sm leading-tight truncate">{r.name.split(' ').slice(1).join(' ')}</p>
+                            <p class="font-mono text-[10px] sm:text-xs text-white/75 truncate">{resultText(r)}</p>
+                        </div>
+                    </a>
+                ))}
+            </section>
+
+            <!-- DATOS CLAVE -->
+            <section class="wrap mt-2">
+                <div class="grid grid-cols-2 sm:grid-cols-5 bg-asphalt">
+                    {facts.map((f, i) => (
+                        <div class:list={['px-3 sm:px-4 py-3 border-white/[0.07]', i > 0 && 'sm:border-l', i % 2 === 1 && 'border-l', i >= 2 && 'border-t sm:border-t-0', i === 4 && 'col-span-2 sm:col-span-1']}>
+                            <p class="text-[9px] font-bold uppercase tracking-[0.25em] text-white/40 mb-1">{f.label}</p>
+                            <p class="flex items-center gap-2 font-mono font-bold text-base leading-none">
+                                {f.color && <span class="w-[3px] h-4" style={`background: ${f.color}`}></span>}
+                                {f.value}
+                            </p>
+                            {f.sub && <p class:list={['font-mono text-[11px] mt-1', f.purple ? 'text-fuchsia-400' : 'text-white/50']}>{f.sub}</p>}
+                        </div>
+                    ))}
+                </div>
+            </section>
+
+            <!-- TABLAS: carrera / sprint / clasificación -->
+            <section class="wrap mt-10">
+                <div class="results-tabs relative inline-flex max-w-full bg-white/[0.05] p-1 mb-4" role="tablist">
+                    <span class="tab-indicator absolute top-1 bottom-1 left-1 bg-f1-red clip-chevron transition-[transform,width] duration-300 ease-race"></span>
+                    {tabs.map((tab, i) => (
+                        <button role="tab" aria-selected={i === 0 ? 'true' : 'false'} data-tab={tab.id} class:list={['tab-btn relative z-10 px-2.5 sm:px-5 py-1.5 font-bold uppercase tracking-[0.08em] sm:tracking-[0.15em] text-[10px] sm:text-xs', i > 0 && 'text-white/50']}>
+                            {tab.label}
+                        </button>
+                    ))}
+                </div>
+
+                {tabs.map((tab, i) => {
+                    const isQuali = tab.id === 'qualifying';
+                    const lapsRef = tab.rows[0]?.laps ?? 0;
+                    return (
+                        <div data-panel={tab.id} class="panel" hidden={i > 0}>
+                            <div class:list={['res-grid hidden md:grid px-3 pb-2 text-[9px] font-bold uppercase tracking-[0.25em] text-white/30 border-b border-white/10', isQuali && 'quali']}>
+                                <span>Pos</span><span></span><span>{t('results.colDriver')}</span><span>{t('results.colTeam')}</span>
+                                {isQuali ? (<><span class="text-right">Q1</span><span class="text-right">Q2</span><span class="text-right">Q3</span></>) : (<><span class="text-right">{t('results.colGrid')}</span><span class="text-right">{t('results.colLaps')}</span><span class="text-right">{t('results.colTime')}</span><span class="text-right">{t('results.colPoints')}</span></>)}
+                            </div>
+                            <ol>
+                                {tab.rows.map((r) => {
+                                    const gained = isClassified(r) && r.grid > 0 ? r.grid - r.position : null;
+                                    const text = isQuali ? '' : tab.id === 'race' ? resultText(r) : (() => {
+                                        if (isClassified(r) && r.time) return r.position === 1 ? r.time : r.time.startsWith('+') ? r.time : `+${r.time}`;
+                                        const behind = lapsRef - r.laps;
+                                        return isClassified(r) && behind > 0 ? `+${behind} ${behind === 1 ? t('results.lap') : t('results.lapsPlural')}` : resultText(r);
+                                    })();
+                                    return (
+                                        <li>
+                                            <a href={l(`/drivers/${r.driverId}`)} class:list={['res-grid grid items-center gap-x-3 px-3 py-2 border-b border-white/[0.06] hover:bg-white/[0.04] transition-colors duration-150', isQuali && 'quali', !isClassified(r) && !isQuali && 'opacity-60']}>
+                                                <span class:list={['flex items-center justify-center font-mono font-bold text-xs h-6 w-8 clip-chevron', r.position === 1 ? 'bg-f1-red' : r.position <= 3 ? 'bg-white/15' : 'bg-white/[0.06] text-white/70']}>
+                                                    {isClassified(r) || isQuali ? r.position : shortStatus[r.positionText] ?? 'DNF'}
+                                                </span>
+                                                <span class="h-5 w-[3px] skew-x-[-12deg]" style={`background: ${teamColor(r.teamId)}`}></span>
+                                                <span class="flex items-baseline gap-2 min-w-0">
+                                                    <span class="font-mono font-bold text-xs">{r.code}</span>
+                                                    <span class="font-semibold uppercase text-sm truncate">{r.name}</span>
+                                                </span>
+                                                <span class="hidden md:block text-[10px] uppercase tracking-wider text-white/45 truncate">{r.teamName}</span>
+                                                {isQuali ? (
+                                                    <>
+                                                        <span class="hidden md:block text-right font-mono text-xs text-white/50">{r.q1 ?? '—'}</span>
+                                                        <span class="hidden md:block text-right font-mono text-xs text-white/60">{r.q2 ?? '—'}</span>
+                                                        <span class="text-right font-mono text-xs font-semibold">{r.q3 ?? r.q2 ?? r.q1 ?? '—'}</span>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <span class="hidden md:flex items-center justify-end gap-1.5 font-mono text-xs text-white/50" title={t('results.positionsGained')}>
+                                                            {r.grid > 0 ? r.grid : 'PL'}
+                                                            {gained !== null && gained !== 0 && (
+                                                                <span class:list={['text-[10px]', gained > 0 ? 'text-emerald-400' : 'text-f1-red']}>{gained > 0 ? `▲${gained}` : `▼${-gained}`}</span>
+                                                            )}
+                                                        </span>
+                                                        <span class="hidden md:block text-right font-mono text-xs text-white/50">{r.laps}</span>
+                                                        <span class="flex items-center justify-end gap-1.5 font-mono text-xs text-right truncate">
+                                                            {r.fastestLapRank === 1 && <span class="w-1.5 h-1.5 rounded-full bg-fuchsia-400 shrink-0" title={t('results.fastestLap')}></span>}
+                                                            {text}
+                                                        </span>
+                                                        <span class:list={['text-right font-mono text-sm font-semibold', r.points === 0 && 'text-white/30']}>{r.points}</span>
+                                                    </>
+                                                )}
+                                            </a>
+                                        </li>
+                                    );
+                                })}
+                            </ol>
+                        </div>
+                    );
+                })}
+            </section>
+        </>
+    )}
+
+    <!-- CARRERA ANTERIOR / SIGUIENTE -->
+    <nav class="wrap mt-10 grid grid-cols-2 gap-1.5">
+        {[{ c: prev, label: t('results.prevRace'), dir: -1 }, { c: next, label: t('results.nextRace'), dir: 1 }].map(({ c, label, dir }) =>
+            c ? (
+                <a href={l(`/resultados/${c.id}`)} class:list={['group bg-asphalt hover:bg-f1-red transition-colors duration-150 px-4 py-3 flex flex-col gap-0.5 min-w-0', dir === 1 && 'items-end text-right']}>
+                    <span class="text-[9px] font-bold uppercase tracking-[0.25em] text-white/50 group-hover:text-white/80">{dir === -1 ? '← ' : ''}{label}{dir === 1 ? ' →' : ''}</span>
+                    <span class:list={['flex items-center gap-2 font-bold uppercase text-sm max-w-full min-w-0', dir === 1 && 'flex-row-reverse']}><Flag code={c.countryCode} label={c.country} /><span class="truncate">{c.name}</span></span>
+                </a>
+            ) : <span></span>
+        )}
+    </nav>
+</Layout>
+
+<style>
+    .r-in { animation: r-in 0.5s var(--ease-race) both; }
+    @keyframes r-in { from { opacity: 0; transform: translateY(10px); } }
+
+    /* Columnas de la tabla: móvil (pos, color, piloto, tiempo, pts) y escritorio completo */
+    .res-grid { grid-template-columns: 2rem 3px minmax(0, 1fr) auto 2rem; }
+    .res-grid.quali { grid-template-columns: 2rem 3px minmax(0, 1fr) auto; }
+    @media (min-width: 768px) {
+        .res-grid { grid-template-columns: 2rem 3px minmax(0, 1.3fr) minmax(0, 1fr) 4rem 3.5rem 7.5rem 2.5rem; }
+        .res-grid.quali { grid-template-columns: 2rem 3px minmax(0, 1.3fr) minmax(0, 1fr) 5.5rem 5.5rem 5.5rem; }
+    }
+
+    /* Solo fundido: las columnas (posición, piloto…) no se mueven al cambiar de pestaña */
+    .panel { animation: panel-in 0.25s ease-out both; }
+    @keyframes panel-in { from { opacity: 0; } }
+</style>
+
+<script>
+    function initResultTabs() {
+        const tabs = document.querySelector<HTMLElement>('.results-tabs');
+        if (!tabs) return;
+        const indicator = tabs.querySelector<HTMLElement>('.tab-indicator')!;
+        const buttons = tabs.querySelectorAll<HTMLButtonElement>('.tab-btn');
+        const select = (btn: HTMLButtonElement) => {
+            indicator.style.width = `${btn.offsetWidth}px`;
+            indicator.style.transform = `translateX(${btn.offsetLeft - 4}px)`;
+            buttons.forEach((b) => {
+                b.setAttribute('aria-selected', String(b === btn));
+                b.classList.toggle('text-white/50', b !== btn);
+            });
+            document.querySelectorAll<HTMLElement>('[data-panel]').forEach((p) => (p.hidden = p.dataset.panel !== btn.dataset.tab));
+        };
+        buttons.forEach((btn) => btn.addEventListener('click', () => select(btn)));
+        select(buttons[0]);
+    }
+    document.addEventListener('astro:page-load', initResultTabs);
+</script>

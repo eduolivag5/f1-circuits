@@ -1,0 +1,182 @@
+---
+import Layout from '../layouts/Layout.astro';
+import PageHeader from '../components/PageHeader.astro';
+import { POWER_SPLIT, getRegulations } from '../data/regulations2026';
+import { getTeams } from '../data/api';
+import { getLang, useTranslations } from '../i18n/utils';
+
+const lang = getLang(Astro.currentLocale);
+const t = useTranslations(lang);
+const { intro, keyFigures, sections, engineSuppliers, sources } = getRegulations(lang);
+const TEAMS = await getTeams();
+const makersIndex = String(sections.length + 1).padStart(2, '0');
+---
+
+<Layout title={t('regs.pageTitle')}>
+    <PageHeader
+        title={t('regs.title')}
+        highlightedWord={t('regs.highlight')}
+        subtitle={t('regs.subtitle')}
+        kicker={t('regs.kicker')}
+    />
+
+    <div class="wrap">
+        <!-- INTRODUCCIÓN + CIFRAS CLAVE -->
+        <section class="grid grid-cols-1 lg:grid-cols-[1fr_1.2fr] gap-8 lg:gap-12 mb-14" data-reveal>
+            <div class="min-w-0">
+                <p class="text-base text-white/75 leading-relaxed">{intro}</p>
+
+                <!-- Reparto de potencia -->
+                <div class="mt-8">
+                    <p class="text-[9px] font-bold uppercase tracking-[0.3em] text-white/40 mb-3">{t('regs.powerSplit')}</p>
+                    <div class="space-y-3">
+                        {POWER_SPLIT.map((row) => (
+                            <div>
+                                <div class="flex justify-between gap-3 text-[10px] font-mono text-white/55 mb-1">
+                                    <span>{row.season}</span>
+                                    <span>{t('regs.splitRow', { ice: row.ice, electric: row.electric })}</span>
+                                </div>
+                                <div class="relative h-3 bg-white/[0.06] overflow-hidden flex">
+                                    <span class="split-bar block h-full bg-white/70 origin-left" style={`width: ${row.ice}%`}></span>
+                                    <span class="split-bar block h-full bg-f1-red origin-left" style={`width: ${row.electric}%`}></span>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                    <p class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[9px] uppercase tracking-[0.2em] text-white/40">
+                        <span class="flex items-center gap-1.5"><span class="w-2 h-2 bg-white/70"></span>{t('regs.ice')}</span>
+                        <span class="flex items-center gap-1.5"><span class="w-2 h-2 bg-f1-red"></span>{t('regs.electric')}</span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Tabla 2025 → 2026 -->
+            <div class="bg-asphalt min-w-0">
+                <div class="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-3 sm:gap-x-4 px-3 sm:px-4 py-2 text-[9px] font-bold uppercase tracking-[0.25em] text-white/35 border-b border-white/[0.07]">
+                    <span>{t('regs.keyFigures')}</span><span class="text-right w-14 sm:w-20">2025</span><span class="text-right w-24 sm:w-28">2026</span>
+                </div>
+                <ul>
+                    {keyFigures.map((f) => (
+                        <li class="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-3 sm:gap-x-4 items-center px-3 sm:px-4 py-2 border-b border-white/[0.05] last:border-0">
+                            <span class="text-xs sm:text-sm text-white/80">{f.label}</span>
+                            <span class="font-mono text-[11px] sm:text-xs text-white/40 text-right w-14 sm:w-20 line-through decoration-white/20">{f.before}</span>
+                            <span class="font-mono text-xs sm:text-sm font-semibold text-right w-24 sm:w-28">
+                                {f.after}
+                                {f.note && <span class="block text-[9px] font-normal text-f1-red">{f.note}</span>}
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+            </div>
+        </section>
+
+        <!-- SECCIONES CON ÍNDICE LATERAL -->
+        <div class="grid grid-cols-1 lg:grid-cols-[13rem_1fr] gap-8 lg:gap-12">
+            <nav class="hidden lg:block" aria-label={t('regs.toc')}>
+                <ol class="sticky top-20 border-l border-white/10">
+                    {sections.map((s, i) => (
+                        <li>
+                            <a href={`#${s.id}`} data-toc={s.id} class="toc-link flex gap-2 py-1.5 pl-4 -ml-px border-l-2 border-transparent text-xs text-white/45 hover:text-white transition-colors duration-150">
+                                <span class="font-mono text-white/30">{String(i + 1).padStart(2, '0')}</span>{s.title}
+                            </a>
+                        </li>
+                    ))}
+                    <li>
+                        <a href="#fabricantes" data-toc="fabricantes" class="toc-link flex gap-2 py-1.5 pl-4 -ml-px border-l-2 border-transparent text-xs text-white/45 hover:text-white transition-colors duration-150">
+                            <span class="font-mono text-white/30">{makersIndex}</span>{t('regs.makers')}
+                        </a>
+                    </li>
+                </ol>
+            </nav>
+
+            <div class="space-y-12 min-w-0">
+                {sections.map((s, i) => (
+                    <section id={s.id} class="reg-section scroll-mt-20" data-reveal>
+                        <div class="flex items-baseline gap-3 mb-2 min-w-0">
+                            <span class="font-mono font-bold text-sm text-f1-red shrink-0">{String(i + 1).padStart(2, '0')}</span>
+                            <h2 class="min-w-0 font-wide italic uppercase text-[clamp(0.8rem,3.9vw,1.125rem)] md:text-xl leading-tight tracking-tight">{s.title}</h2>
+                        </div>
+                        <p class="text-sm md:text-base text-white/70 leading-relaxed max-w-2xl">{s.lead}</p>
+
+                        <ul class="mt-4 grid md:grid-cols-2 gap-x-6 gap-y-2.5">
+                            {s.points.map((p) => (
+                                <li class="flex gap-2.5 text-sm text-white/80 leading-relaxed">
+                                    <span class="mt-2 w-1.5 h-1.5 shrink-0 rotate-45 bg-f1-red"></span>{p}
+                                </li>
+                            ))}
+                        </ul>
+
+                        <div class="mt-4 flex gap-3 bg-asphalt border-l-2 border-f1-red px-4 py-3">
+                            <span class="text-[9px] font-bold uppercase tracking-[0.25em] text-f1-red whitespace-nowrap pt-0.5">{t('regs.onTrack')}</span>
+                            <p class="text-sm text-white/70 leading-relaxed">{s.onTrack}</p>
+                        </div>
+                    </section>
+                ))}
+
+                <!-- FABRICANTES -->
+                <section id="fabricantes" class="reg-section scroll-mt-20" data-reveal>
+                    <div class="flex items-baseline gap-3 mb-2 min-w-0">
+                        <span class="font-mono font-bold text-sm text-f1-red shrink-0">{makersIndex}</span>
+                        <h2 class="min-w-0 font-wide italic uppercase text-[clamp(0.8rem,3.9vw,1.125rem)] md:text-xl leading-tight tracking-tight">{t('regs.makers')}</h2>
+                    </div>
+                    <p class="text-sm md:text-base text-white/70 leading-relaxed max-w-2xl">{t('regs.makersIntro')}</p>
+                    <ul class="mt-4 grid sm:grid-cols-2 xl:grid-cols-3 gap-1.5">
+                        {engineSuppliers.map((s) => (
+                            <li class="bg-asphalt px-4 py-3">
+                                <div class="flex items-baseline justify-between gap-2">
+                                    <span class="font-bold uppercase text-sm tracking-wide">{s.maker}</span>
+                                    <span class:list={['text-[9px] font-bold uppercase tracking-[0.2em]', s.isNew ? 'text-f1-red' : 'text-white/35']}>{s.note}</span>
+                                </div>
+                                <div class="mt-2 flex flex-wrap gap-1.5">
+                                    {s.teams.map((id) => (
+                                        <span class="flex items-center gap-1.5 px-2 py-0.5 bg-white/[0.05] text-[10px] font-semibold uppercase tracking-wider">
+                                            <span class="w-1.5 h-1.5" style={`background: ${TEAMS[id]?.baseColor ?? '#888'}`}></span>
+                                            {TEAMS[id]?.name ?? id}
+                                        </span>
+                                    ))}
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+
+                <!-- FUENTES -->
+                <section class="border-t border-white/10 pt-5">
+                    <p class="text-[9px] font-bold uppercase tracking-[0.3em] text-white/35 mb-2">{t('regs.sources')}</p>
+                    <ul class="space-y-1">
+                        {sources.map((s) => (
+                            <li><a href={s.url} target="_blank" rel="noopener noreferrer" class="text-xs text-white/50 hover:text-white underline underline-offset-2 decoration-white/20">{s.label}</a></li>
+                        ))}
+                    </ul>
+                    <p class="mt-3 text-[11px] text-white/35 leading-relaxed max-w-2xl">{t('regs.disclaimer')}</p>
+                </section>
+            </div>
+        </div>
+    </div>
+</Layout>
+
+<style>
+    /* Las barras de reparto crecen una vez al entrar en pantalla (solo transform) */
+    .split-bar { transform: scaleX(0); transition: transform 0.7s var(--ease-race) 0.05s; }
+    :global(.is-visible) .split-bar { transform: scaleX(1); }
+
+    .toc-link.is-active { color: #fff; border-color: var(--color-f1-red); }
+</style>
+
+<script>
+    // Resalta en el índice la sección visible
+    function initToc() {
+        const links = document.querySelectorAll<HTMLAnchorElement>('[data-toc]');
+        if (!links.length) return;
+        const byId = new Map([...links].map((l) => [l.dataset.toc!, l]));
+        const io = new IntersectionObserver((entries) => {
+            entries.forEach((entry) => {
+                if (!entry.isIntersecting) return;
+                links.forEach((l) => l.classList.remove('is-active'));
+                byId.get(entry.target.id)?.classList.add('is-active');
+            });
+        }, { rootMargin: '-30% 0px -60% 0px' });
+        document.querySelectorAll('.reg-section').forEach((s) => io.observe(s));
+    }
+    document.addEventListener('astro:page-load', initToc);
+</script>

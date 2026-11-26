@@ -1,13 +1,34 @@
 ---
-import { TEAMS } from "../../data/data";
+import { getDrivers, getTeams } from "../../data/api";
+import { getLang, localizePath } from "../../i18n/utils";
+
+const lang = getLang(Astro.currentLocale);
+
+const [teamsById, drivers] = await Promise.all([getTeams(), getDrivers()]);
+const teams = Object.values(teamsById).sort((a, b) => a.position - b.position);
+const leader = Math.max(1, teams[0]?.points ?? 1);
 ---
-<section>    
-    <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
-        {Object.values(TEAMS).map(t => (
-            <div class="p-6 border border-white/5 bg-black/40 hover:scale-105 transition-transform">
-                <div class="h-1 w-full mb-4" style={`background-color: ${t.baseColor}`}></div>
-                <h4 class="font-black italic uppercase text-sm">{t.name}</h4>
-            </div>
-        ))}
-    </div>
-</section>
+
+<!-- Equipos en filas compactas con su color; dos columnas en escritorio -->
+<ul class="grid md:grid-cols-2 gap-x-8" data-reveal>
+  {teams.map((t) => {
+    const lineup = drivers.filter((d) => d.teamId === t.id).map((d) => d.code).join(' · ');
+    return (
+      <li style={`--team: ${t.baseColor}`}>
+        <a href={localizePath(`/pilotos#team-${t.id}`, lang)} class="relative grid grid-cols-[1.75rem_1.75rem_minmax(0,1fr)_auto] items-center gap-3 py-2 pl-3 pr-2 border-b border-white/[0.07] hover:bg-white/[0.04] transition-colors duration-150">
+          <span class="absolute left-0 top-1.5 bottom-1.5 w-[3px] bg-[var(--team)]"></span>
+          <span class="font-mono text-xs text-white/35">{String(t.position).padStart(2, '0')}</span>
+          <img src={`/teams/${t.id}.svg`} alt="" class="w-6 h-6 object-contain" loading="lazy" decoding="async" />
+          <span class="min-w-0">
+            <span class="block font-bold uppercase text-sm leading-tight truncate">{t.name}</span>
+            <span class="block text-[9px] uppercase tracking-[0.2em] text-white/40 truncate">{lineup}</span>
+          </span>
+          <span class="flex items-center gap-3">
+            <span class="hidden sm:block w-16 h-1 bg-white/[0.06]"><span class="block h-full bg-[var(--team)]" style={`width: ${(t.points / leader) * 100}%`}></span></span>
+            <span class="font-mono font-semibold text-sm tabular-nums min-w-[2.75rem] text-right">{t.points}</span>
+          </span>
+        </a>
+      </li>
+    );
+  })}
+</ul>

@@ -1,0 +1,48 @@
+---
+import { getNextRace } from '../../data/api';
+import { getLang, useTranslations, localizePath } from '../../i18n/utils';
+import Countdown from '../Countdown.astro';
+import Flag from '../Flag.astro';
+
+const lang = getLang(Astro.currentLocale);
+const t = useTranslations(lang);
+const l = (path: string) => localizePath(path, lang);
+const { race, seasonOver, calendar } = await getNextRace(lang);
+---
+
+<section class="wrap relative z-20 -mt-10">
+  <a href={l(`/circuit/${race.id}`)} class="group relative grid md:grid-cols-[1fr_auto] gap-6 items-center bg-f1-red px-5 md:px-8 py-6 overflow-hidden">
+    <span class="absolute right-0 top-0 bottom-0 w-12 checkered bg-f1-red opacity-15"></span>
+
+    <div class="relative">
+      <p class="flex flex-wrap items-center gap-2 text-[9px] font-bold uppercase tracking-[0.3em] text-white/80 mb-2">
+        <span class="bg-carbon text-white px-2 py-0.5 clip-chevron">{seasonOver ? t('home.lastRace') : t('home.nextRace')}</span>
+        {t('common.round')} {race.round} / {calendar.length}
+        {race.sprint && <span class="bg-carbon text-white px-1.5 py-0.5">{t('common.sprint')}</span>}
+      </p>
+      <h2 class="font-wide italic uppercase text-[clamp(1rem,5.2vw,1.5rem)] md:text-3xl leading-tight tracking-tight" transition:name={`title-${race.id}`}>
+        {race.name}
+      </h2>
+      <p class="mt-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-carbon">
+        <Flag code={race.countryCode} label={race.country} />
+        {race.location} <span class="text-white/80 font-mono font-normal normal-case">· {race.date}</span>
+      </p>
+      <div class="mt-4">
+        {seasonOver || !race.raceDate ? (
+          <p class="font-wide uppercase text-sm">{t('home.seasonOver')}</p>
+        ) : (
+          <Countdown target={race.raceDate} tone="dark" />
+        )}
+      </div>
+    </div>
+
+    {race.trackImage && (
+      <img
+        src={race.trackImage}
+        alt={t('common.trackOf', { name: race.name })}
+        class="relative h-28 md:h-36 w-auto object-contain brightness-0 invert justify-self-start md:justify-self-end group-hover:scale-105 transition-transform duration-500"
+        transition:name={`track-${race.id}`}
+      />
+    )}
+  </a>
+</section>

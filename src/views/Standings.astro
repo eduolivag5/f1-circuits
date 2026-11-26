@@ -1,0 +1,78 @@
+---
+import Layout from '../layouts/Layout.astro';
+import StandingsTable from '../components/StandingsTable.astro';
+import PageHeader from '../components/PageHeader.astro';
+import { getNextRace } from '../data/api';
+import { getLang, useTranslations } from '../i18n/utils';
+
+const lang = getLang(Astro.currentLocale);
+const t = useTranslations(lang);
+const { race, calendar, seasonOver } = await getNextRace(lang);
+const completed = seasonOver ? calendar.length : race.round - 1;
+---
+
+<Layout title={t('standings.pageTitle')}>
+    <PageHeader
+        title={t('standings.title')}
+        subtitle={t('standings.subtitle')}
+        kicker={t('standings.kicker', { done: completed, total: calendar.length })}
+    />
+
+    <div class="wrap pb-6">
+        <!-- Selector Pilotos / Constructores -->
+        <div class="standings-tabs relative inline-flex bg-white/[0.05] p-1 mb-5" role="tablist">
+            <span class="tab-indicator absolute top-1 bottom-1 left-1 bg-f1-red clip-chevron transition-[transform,width] duration-300 ease-race"></span>
+            <button role="tab" aria-selected="true" data-tab="drivers" class="tab-btn relative z-10 px-5 py-1.5 font-bold uppercase tracking-[0.15em] text-xs">{t('standings.drivers')}</button>
+            <button role="tab" aria-selected="false" data-tab="constructors" class="tab-btn relative z-10 px-5 py-1.5 font-bold uppercase tracking-[0.15em] text-xs text-white/50">{t('standings.constructors')}</button>
+        </div>
+
+        <div class="panels relative">
+            <section data-panel="drivers" class="panel">
+                <StandingsTable mode="drivers" type="full" />
+            </section>
+            <section data-panel="constructors" class="panel" hidden>
+                <StandingsTable mode="constructors" type="full" />
+            </section>
+        </div>
+    </div>
+</Layout>
+
+<style>
+    /* Solo fundido: las columnas no se mueven al cambiar de pestaña */
+    .panel { animation: panel-in 0.25s ease-out both; }
+    @keyframes panel-in { from { opacity: 0; } }
+</style>
+
+<script>
+    function initStandingsTabs() {
+        const tabs = document.querySelector<HTMLElement>('.standings-tabs');
+        if (!tabs) return;
+        const indicator = tabs.querySelector<HTMLElement>('.tab-indicator')!;
+        const buttons = tabs.querySelectorAll<HTMLButtonElement>('.tab-btn');
+
+        const select = (btn: HTMLButtonElement, initial = false) => {
+            indicator.style.width = `${btn.offsetWidth}px`;
+            indicator.style.transform = `translateX(${btn.offsetLeft - 4}px)`;
+            buttons.forEach((b) => {
+                const active = b === btn;
+                b.setAttribute('aria-selected', String(active));
+                b.classList.toggle('text-white/50', !active);
+            });
+            document.querySelectorAll<HTMLElement>('[data-panel]').forEach((panel) => {
+                const show = panel.dataset.panel === btn.dataset.tab;
+                panel.hidden = !show;
+                if (show && !initial) {
+                    // Las filas del panel recién mostrado entran con su animación escalonada
+                    panel.querySelectorAll('[data-reveal]').forEach((row) => {
+                        row.classList.remove('is-visible');
+                        requestAnimationFrame(() => requestAnimationFrame(() => row.classList.add('is-visible')));
+                    });
+                }
+            });
+        };
+
+        buttons.forEach((btn) => btn.addEventListener('click', () => select(btn)));
+        select(buttons[0], true);
+    }
+    document.addEventListener('astro:page-load', initStandingsTabs);
+</script>

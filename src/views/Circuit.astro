@@ -1,0 +1,115 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Countdown from '../components/Countdown.astro';
+import Flag from '../components/Flag.astro';
+import { isRaceFinished, type LiveCircuit } from '../data/api';
+import { getLang, useTranslations, localizePath } from '../i18n/utils';
+
+interface Props {
+    circuit: LiveCircuit;
+    total: number;
+    prev: LiveCircuit | null;
+    next: LiveCircuit | null;
+}
+
+const lang = getLang(Astro.currentLocale);
+const t = useTranslations(lang);
+const l = (path: string) => localizePath(path, lang);
+const { circuit, total, prev, next } = Astro.props;
+const isPast = isRaceFinished(circuit);
+
+const specs = [
+    { label: t('circuit.firstGp'), value: circuit.specs.firstGP },
+    { label: t('circuit.laps'), value: circuit.specs.laps || '—' },
+    { label: t('circuit.length'), value: circuit.specs.length },
+    { label: t('circuit.distance'), value: circuit.specs.distance },
+    { label: t('circuit.record'), value: circuit.specs.record },
+];
+---
+
+<Layout title={circuit.name}>
+    <!-- CABECERA -->
+    <header class="wrap pt-20 md:pt-24 pb-8 grid grid-cols-1 md:grid-cols-[1.2fr_1fr] gap-8 items-center">
+        <div class="min-w-0">
+            <div class="c-in flex flex-wrap items-center gap-2 mb-3">
+                <span class="bg-f1-red text-white px-2 py-0.5 font-mono font-bold text-[10px] clip-chevron">{t('circuit.round', { round: circuit.round, total })}</span>
+                {circuit.sprint && <span class="bg-white/10 text-white px-2 py-0.5 text-[9px] font-bold tracking-[0.2em]">{t('circuit.sprintWeekend')}</span>}
+                <span class="flex items-center gap-1.5 text-white/50 text-[10px] font-bold uppercase tracking-[0.25em]"><Flag code={circuit.countryCode} label={circuit.country} class="w-5 h-[15px]" />{circuit.location}{circuit.country && ` · ${circuit.country}`}</span>
+            </div>
+
+            <h1 class="font-wide italic uppercase text-[clamp(1rem,5.1vw,2.75rem)] md:text-[clamp(1.6rem,3.4vw,2.75rem)] leading-none tracking-tight" transition:name={`title-${circuit.id}`}>
+                {circuit.name}
+            </h1>
+
+            <div class="c-in mt-3 flex items-center gap-3" style="animation-delay: 0.05s">
+                <div class="h-[2px] w-10 bg-f1-red"></div>
+                <p class="font-mono text-sm text-white/70">{circuit.date}</p>
+            </div>
+
+            <div class="c-in mt-6" style="animation-delay: 0.1s">
+                {isPast || !circuit.raceDate ? (
+                    <p class="inline-flex items-center gap-2 bg-white/[0.06] px-3 py-2 text-[10px] font-bold uppercase tracking-[0.25em]">
+                        <span class="checkered w-3.5 h-3.5 bg-carbon"></span> {t('circuit.raceDone')}
+                    </p>
+                ) : (
+                    <div>
+                        <p class="text-[9px] font-bold uppercase tracking-[0.3em] text-white/40 mb-2">{t('circuit.lightsOut')}</p>
+                        <Countdown target={circuit.raceDate} />
+                    </div>
+                )}
+            </div>
+        </div>
+
+        <div class="flex justify-center md:justify-end">
+            {circuit.trackImage && (
+                <img
+                    src={circuit.trackImage}
+                    alt={circuit.name}
+                    class="h-44 md:h-56 w-auto object-contain brightness-0 invert"
+                    transition:name={`track-${circuit.id}`}
+                />
+            )}
+        </div>
+    </header>
+
+    <!-- DATOS TÉCNICOS -->
+    <section class="bg-asphalt border-y border-white/[0.06]">
+        <div class="wrap grid grid-cols-2 md:grid-cols-5">
+            {specs.map((spec, i) => (
+                <div class:list={['py-4 px-2 md:px-4 border-white/[0.07]', i > 0 && 'md:border-l', i % 2 === 1 && 'border-l', i === 4 && 'col-span-2 md:col-span-1 border-t md:border-t-0']}>
+                    <p class="text-[9px] font-bold uppercase tracking-[0.25em] text-white/40 mb-1">{spec.label}</p>
+                    <p class="font-mono font-semibold text-sm leading-tight break-words">{spec.value}</p>
+                </div>
+            ))}
+        </div>
+    </section>
+
+    <!-- DESCRIPCIÓN + IMAGEN -->
+    <section class="wrap py-10 grid md:grid-cols-[1fr_1.3fr] gap-8 items-start" data-reveal>
+        <div>
+            <p class="text-[9px] font-bold uppercase tracking-[0.3em] text-f1-red mb-3">{t('circuit.about')}</p>
+            <p class="text-base md:text-lg leading-relaxed font-light italic text-white/80">{circuit.description}</p>
+        </div>
+        {circuit.detailImage && (
+            <img src={circuit.detailImage} alt={t('circuit.panorama', { name: circuit.name })} class="w-full aspect-[16/10] object-cover bg-asphalt" loading="lazy" decoding="async" />
+        )}
+    </section>
+
+    <!-- CARRERA ANTERIOR / SIGUIENTE -->
+    <nav class="wrap grid grid-cols-2 gap-1.5">
+        {[{ c: prev, label: t('circuit.prevRound'), dir: -1 }, { c: next, label: t('circuit.nextRound'), dir: 1 }].map(({ c, label, dir }) =>
+            c ? (
+                <a href={l(`/circuit/${c.id}`)} class:list={['group bg-asphalt hover:bg-f1-red transition-colors duration-150 px-4 py-3 flex flex-col gap-0.5 min-w-0', dir === 1 && 'items-end text-right']}>
+                    <span class="text-[9px] font-bold uppercase tracking-[0.25em] text-white/50 group-hover:text-white/80">{dir === -1 ? '← ' : ''}{label}{dir === 1 ? ' →' : ''}</span>
+                    <span class:list={['flex items-center gap-2 font-bold uppercase text-sm max-w-full min-w-0', dir === 1 && 'flex-row-reverse']}><Flag code={c.countryCode} label={c.country} /><span class="truncate">{c.name}</span></span>
+                    <span class="text-[9px] uppercase tracking-[0.2em] text-white/40 group-hover:text-white/80">R{c.round} · {c.date}</span>
+                </a>
+            ) : <span></span>
+        )}
+    </nav>
+</Layout>
+
+<style>
+    .c-in { animation: c-in 0.5s var(--ease-race) both; }
+    @keyframes c-in { from { opacity: 0; transform: translateY(10px); } }
+</style>

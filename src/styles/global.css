@@ -1,13 +1,26 @@
 @import "tailwindcss";
 
 @theme {
-  /* Colores oficiales ajustados */
   --color-f1-red: #e10600;
+  --color-f1-red-dark: #9e0400;
   --color-f1-black: #15151e;
   --color-f1-dark: #0a0a0a;
+  --color-carbon: #08080b;
+  --color-asphalt: #141419;
+  --color-chalk: #f4f4f0;
 
-  /* Tipografía oficial */
+  /* Títulos */
   --font-f1: "Formula1", sans-serif;
+  --font-wide: "Formula1 Wide", "Formula1", sans-serif;
+  /* Texto e interfaz */
+  --font-sans: "Titillium Web", system-ui, sans-serif;
+  /* Números y datos (estilo pantalla de tiempos) */
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+
+  --color-panel: #1b1b22;
+
+  --ease-race: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-brake: cubic-bezier(0.7, 0, 0.3, 1);
 }
 
 @font-face {
@@ -26,17 +39,132 @@
   font-display: block;
 }
 
-/* --- ESTILOS BASE DEL BODY --- */
+@font-face {
+  font-family: 'Formula1 Wide';
+  src: url('/fonts/Formula1-Wide_web_0.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* --- BASE --- */
+html {
+  background: var(--color-carbon);
+  scrollbar-gutter: stable;
+}
+
 body {
-  /* Mantenemos solo el color de fondo sólido por si el vídeo falla */
-  @apply bg-f1-dark text-white font-f1 antialiased relative min-h-screen;
+  @apply bg-carbon text-chalk font-sans antialiased relative min-h-screen;
 }
 
 @layer base {
   body {
     @apply select-none;
-    /* Soporte extra para navegadores antiguos */
     -webkit-user-select: none;
     -webkit-touch-callout: none;
   }
+}
+
+::selection { background: var(--color-f1-red); color: white; }
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-track { background: var(--color-carbon); }
+::-webkit-scrollbar-thumb { background: var(--color-f1-red); }
+
+/* --- UTILIDADES DE DISEÑO --- */
+@utility wrap {
+  width: 100%;
+  max-width: 76rem;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 3vw, 2rem);
+}
+
+/* Bandera a cuadros */
+@utility checkered {
+  background-image:
+    linear-gradient(45deg, #fff 25%, transparent 25%, transparent 75%, #fff 75%),
+    linear-gradient(45deg, #fff 25%, transparent 25%, transparent 75%, #fff 75%);
+  background-size: 10px 10px;
+  background-position: 0 0, 5px 5px;
+}
+
+/* Texto en contorno */
+@utility text-outline {
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(255,255,255,0.3);
+}
+@utility text-outline-red {
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--color-f1-red);
+}
+
+/* Cortes diagonales (estáticos: no se animan) */
+@utility clip-slant-both {
+  clip-path: polygon(0 2.5vw, 100% 0, 100% calc(100% - 2.5vw), 0 100%);
+}
+@utility clip-chevron {
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+
+/* --- ANIMACIONES ---
+   Solo opacity/transform (las procesa la GPU sin bloquear el scroll). */
+
+/* Aparición al hacer scroll, por sección (la activa el script del Layout) */
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.4s ease-out, transform 0.4s var(--ease-race);
+  transition-delay: var(--reveal-delay, 0s);
+}
+[data-reveal].is-visible { opacity: 1; transform: none; }
+/* Bloques mostrados al instante al navegar (contienen el elemento con transición morph):
+   sin transiciones propias ni de sus hijos (barras), para que no se animen a medias */
+[data-reveal].reveal-instant,
+[data-reveal].reveal-instant * { transition: none !important; }
+
+/* Líneas de velocidad */
+@keyframes speedline {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100vw); }
+}
+
+/* Transiciones de página (transition:animate en el Layout): ligeras, sin filtros */
+@keyframes race-out { to { opacity: 0; transform: translateX(-24px); } }
+@keyframes race-in { from { opacity: 0; transform: translateX(32px); } }
+@keyframes race-out-back { to { opacity: 0; transform: translateX(24px); } }
+@keyframes race-in-back { from { opacity: 0; transform: translateX(-32px); } }
+
+/* Transición de página sobre la raíz (instantánea del tamaño de la ventana).
+   Astro marca la navegación hacia atrás con data-astro-transition="back". */
+html::view-transition-old(root) { animation: race-out 0.2s var(--ease-brake) both !important; }
+html::view-transition-new(root) { animation: race-in 0.35s var(--ease-race) 0.05s both !important; }
+html[data-astro-transition="back"]::view-transition-old(root) { animation-name: race-out-back !important; }
+html[data-astro-transition="back"]::view-transition-new(root) { animation-name: race-in-back !important; }
+
+/* La barra de navegación y la de carga se quedan quietas durante la transición */
+#site-nav { view-transition-name: site-nav; }
+#tab-bar { view-transition-name: tab-bar; }
+#pit-bar { view-transition-name: pit-bar; }
+::view-transition-group(site-nav),
+::view-transition-group(tab-bar),
+::view-transition-group(pit-bar) { animation: none !important; z-index: 10; }
+::view-transition-old(site-nav),
+::view-transition-old(tab-bar),
+::view-transition-old(pit-bar) { display: none; }
+::view-transition-new(site-nav),
+::view-transition-new(tab-bar),
+::view-transition-new(pit-bar) { animation: none !important; }
+
+/* Duración de las transiciones "morph" (foto de piloto, circuito…) */
+::view-transition-group(*) {
+  animation-duration: 0.4s;
+  animation-timing-function: var(--ease-race);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  [data-reveal] { opacity: 1; transform: none; }
 }

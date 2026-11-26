@@ -1,119 +1,110 @@
 ---
+/**
+ * Navegación:
+ *  - Escritorio: barra superior con logo, enlaces y selector de idioma.
+ *  - Móvil: barra superior con logo y selector de idioma + barra de pestañas fija abajo.
+ * Ambas persisten entre páginas del mismo idioma (al cambiar de idioma se regeneran).
+ */
+import { getLang, useTranslations, localizePath } from '../i18n/utils';
+import LangSwitch from './LangSwitch.astro';
+
+const lang = getLang(Astro.currentLocale);
+const t = useTranslations(lang);
+const l = (path: string) => localizePath(path, lang);
+
 const navLinks = [
-  { name: 'Calendario', href: '/calendario' },
-  { name: 'Pilotos', href: '/pilotos' },
-  { name: 'Clasificación', href: '/clasificacion' },
-  { name: 'Noticias', href: '/noticias' },
+  { name: t('nav.calendar'), short: t('nav.calendar'), href: l('/calendario'), icon: 'calendar' },
+  { name: t('nav.drivers'), short: t('nav.drivers'), href: l('/pilotos'), icon: 'helmet' },
+  { name: t('nav.standings'), short: t('nav.standings'), href: l('/clasificacion'), icon: 'podium' },
+  { name: t('nav.regulations'), short: t('nav.regulationsShort'), href: l('/regulaciones'), icon: 'rules' },
+  { name: t('nav.news'), short: t('nav.news'), href: l('/noticias'), icon: 'news' },
 ];
+
+// Iconos lineales 24×24 (stroke = currentColor)
+const ICONS: Record<string, string> = {
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  helmet: '<path d="M3 15a9 9 0 0 1 17.5-3H14l-2 4h9v3H5a2 2 0 0 1-2-2v-2Z"/><path d="M14 12h6.5"/>',
+  podium: '<path d="M9 21V9h6v12M3 21v-7h6M15 21v-5h6v5M2 21h20"/><path d="m12 3 .9 1.8 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2L9.1 5.1l2-.3Z"/>',
+  rules: '<path d="M5 3h10l4 4v14H5Z"/><path d="M15 3v4h4M8 12h8M8 16h8M8 8h4"/>',
+  news: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M7 8h6v5H7ZM16 8h1M16 12h1M7 16h10"/>',
+};
 ---
 
-<nav class="fixed top-4 left-1/2 -translate-x-1/2 w-[95%] max-w-7xl z-50 font-f1">
-  <div class="glass-container relative flex items-center justify-between px-6 py-3 md:py-4 rounded-2xl border border-white/10 shadow-2xl overflow-hidden">
-    
-    <div class="absolute -inset-full bg-gradient-to-r from-red-600/20 via-transparent to-red-600/20 animate-[spin_10s_linear_infinite] -z-10"></div>
+<!-- Barra superior -->
+<header id="site-nav" class="fixed top-0 inset-x-0 z-50" transition:persist={`site-nav-${lang}`}>
+  <nav class="relative bg-carbon border-b border-white/10">
+    <div class="flex items-stretch h-12">
+      <!-- Logo oficial de F1 (mismo trazado que public/favicon.svg) -->
+      <a href={l('/')} class="group flex items-center px-4 md:px-6 shrink-0 text-f1-red" aria-label={t('nav.homeAria')}>
+        <svg class="h-[18px] w-auto transition-transform duration-300 ease-race group-hover:translate-x-1" viewBox="0 0 120 30" fill="currentColor" role="img" aria-hidden="true">
+          <path d="M101.086812,30 L101.711812,30 L101.711812,27.106875 L101.722437,27.106875 L102.761812,30 L103.302437,30 L104.341812,27.106875 L104.352437,27.106875 L104.352437,30 L104.977437,30 L104.977437,26.25125 L104.063687,26.25125 L103.055562,29.18625 L103.044937,29.18625 L102.011187,26.25125 L101.086812,26.25125 L101.086812,30 Z M97.6274375,26.818125 L98.8136875,26.818125 L98.8136875,30 L99.4699375,30 L99.4699375,26.818125 L100.661812,26.818125 L100.661812,26.25125 L97.6274375,26.25125 L97.6274375,26.818125 Z M89.9999375,30 L119.999937,0 L101.943687,0 L71.9443125,30 L89.9999375,30 Z M85.6986875,13.065 L49.3818125,13.065 C38.3136875,13.065 36.3768125,13.651875 31.6361875,18.3925 C27.2024375,22.82625 20.0005625,30 20.0005625,30 L35.7324375,30 L39.4855625,26.246875 C41.9530625,23.779375 43.2255625,23.52375 48.4068125,23.52375 L75.2405625,23.52375 L85.6986875,13.065 Z M31.1518125,16.253125 C27.8774375,19.3425 20.7530625,26.263125 16.9130625,30 L-6.25e-05,30 C-6.25e-05,30 13.5524375,16.486875 21.0849375,9.0725 C28.8455625,1.685 32.7143125,0 46.9486875,0 L98.7643125,0 L87.5449375,11.21875 L48.0011875,11.21875 C37.9993125,11.21875 35.7518125,11.911875 31.1518125,16.253125 Z" />
+        </svg>
+      </a>
 
-    <a href="/" class="flex items-center group shrink-0">
-      <div 
-        id="logo-container" 
-        class="flex items-center bg-red-600 h-10 px-3 rounded-lg transition-all duration-700 ease-in-out group-hover:skew-x-[-12deg] overflow-hidden shadow-[0_0_15px_rgba(225,6,0,0.3)]"
-      >
-        <span class="italic font-black text-white text-2xl leading-none translate-y-[-1px]">F</span>
-        
-        <div class="grid grid-cols-[0fr] transition-[grid-template-columns] duration-700 ease-in-out" id="logo-expansion">
-          <div class="overflow-hidden">
-            <span class="italic font-black text-white text-[10px] uppercase whitespace-nowrap opacity-0 transition-opacity duration-500 ml-0.5 mr-1 mt-2 block" id="logo-text">
-              ormula
-            </span>
-          </div>
+      <!-- Móvil: temporada + idioma -->
+      <div class="md:hidden ml-auto pr-4 flex items-center gap-3">
+        <LangSwitch />
+      </div>
+
+      <!-- Escritorio: enlaces + idioma -->
+      <div class="hidden md:flex items-stretch ml-auto">
+        {navLinks.map((link) => (
+          <a
+            href={link.href}
+            data-nav-link
+            class="nav-link relative flex items-center px-4 lg:px-6 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/60 hover:text-white transition-colors duration-300"
+          >
+            {link.name}
+            <span class="nav-mark absolute left-3 right-3 bottom-0 h-[2px] bg-f1-red origin-left scale-x-0 transition-transform duration-500 ease-race"></span>
+          </a>
+        ))}
+        <div class="flex items-center gap-3 pl-2 pr-4 lg:pr-6">
+          <span class="w-px h-4 bg-white/15"></span>
+          <LangSwitch />
         </div>
-
-        <span class="italic font-black text-white text-2xl leading-none translate-y-[-1px]">1</span>
       </div>
-    </a>
-
-    <div class="hidden md:flex items-center gap-6">
-      {navLinks.map(link => (
-        <a href={link.href} class="text-[10px] font-bold text-white/70 hover:text-white hover:drop-shadow-[0_0_5px_#e10600] transition-all uppercase tracking-[0.2em]">
-          {link.name}
-        </a>
-      ))}
     </div>
+  </nav>
+</header>
 
-    <button id="menu-toggle" class="md:hidden text-white p-2">
-      <div class="space-y-1.5">
-        <span id="line1" class="block w-6 h-0.5 bg-white transition-all"></span>
-        <span id="line2" class="block w-6 h-0.5 bg-white transition-all"></span>
-      </div>
-    </button>
-  </div>
-
-  <div id="mobile-menu" class="hidden absolute top-full left-0 right-0 mt-2 p-4 rounded-2xl glass-container border border-white/10 overflow-hidden">
-    <div class="flex flex-col gap-4 font-f1">
-      {navLinks.map(link => (
-        <a href={link.href} class="text-lg font-bold text-white/90 border-b border-white/5 pb-2 italic uppercase">{link.name}</a>
-      ))}
-    </div>
+<!-- Móvil: barra de pestañas inferior -->
+<nav id="tab-bar" class="md:hidden fixed bottom-0 inset-x-0 z-50 bg-carbon border-t border-white/10 pb-[env(safe-area-inset-bottom)]" aria-label={t('nav.sections')} transition:persist={`tab-bar-${lang}`}>
+  <div class="grid grid-cols-5 h-14">
+    {navLinks.map((link) => (
+      <a href={link.href} data-nav-link class="tab-link relative flex flex-col items-center justify-center gap-1 text-white/45 transition-colors duration-150 active:bg-white/[0.04]">
+        <span class="tab-mark absolute top-0 left-1/2 -translate-x-1/2 h-[2px] w-8 bg-f1-red scale-x-0 transition-transform duration-300 ease-race"></span>
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={ICONS[link.icon]} />
+        <span class="text-[9px] font-semibold uppercase tracking-wide leading-none">{link.short}</span>
+      </a>
+    ))}
   </div>
 </nav>
 
 <style>
-  .glass-container {
-    background: rgba(10, 10, 12, 0.85);
-    backdrop-filter: blur(20px) saturate(180%);
-    -webkit-backdrop-filter: blur(20px) saturate(180%);
-  }
+  /* Tailwind v4 usa las propiedades `scale`/`translate`, no `transform` */
+  .nav-link:hover .nav-mark,
+  .nav-link[aria-current='page'] .nav-mark { scale: 1; }
+  .nav-link[aria-current='page'] { color: #fff; }
 
-  /* Animación del Grid para inyectar el texto */
-  .expanded-grid {
-    grid-template-columns: 1fr !important;
-    padding-right: 4px; /* Espacio antes del 1 */
-  }
-
-  .expanded-opacity {
-    opacity: 1 !important;
-  }
-
-  /* Animación del icono de hamburguesa */
-  .menu-open #line1 { transform: translateY(4px) rotate(45deg); }
-  .menu-open #line2 { transform: translateY(-4px) rotate(-45deg); }
+  .tab-link[aria-current='page'] { color: #fff; }
+  .tab-link[aria-current='page'] svg { color: var(--color-f1-red); }
+  .tab-link[aria-current='page'] .tab-mark { scale: 1; }
 </style>
 
 <script>
-  function initNavbar() {
-    const toggle = document.querySelector('#menu-toggle');
-    const menu = document.querySelector('#mobile-menu');
-    const expansion = document.querySelector('#logo-expansion');
-    const text = document.querySelector('#logo-text');
-
-    // Menú móvil
-    toggle?.addEventListener('click', () => {
-      menu?.classList.toggle('hidden');
-      menu?.classList.toggle('flex');
-      toggle.classList.toggle('menu-open');
+  // Marca el enlace activo (escritorio y pestañas) en cada navegación, en cualquier idioma
+  const stripLang = (p: string) => p.replace(/^\/en(?=\/|$)/, '').replace(/\/$/, '') || '/';
+  function markActive() {
+    const path = stripLang(location.pathname);
+    document.querySelectorAll<HTMLAnchorElement>('[data-nav-link]').forEach((a) => {
+      const href = stripLang(a.getAttribute('href')!);
+      const active =
+        path === href ||
+        (href === '/pilotos' && path.startsWith('/drivers')) ||
+        (href === '/calendario' && path.startsWith('/circuit'));
+      if (active) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
     });
-
-    // Bucle de animación del logo
-    let isExpanded = false;
-    function animate() {
-      if (!expansion || !text) return;
-      
-      isExpanded = !isExpanded;
-      if (isExpanded) {
-        expansion.classList.add('expanded-grid');
-        setTimeout(() => text.classList.add('expanded-opacity'), 100);
-        setTimeout(animate, 5000); // Mantiene abierto 3s
-      } else {
-        text.classList.remove('expanded-opacity');
-        setTimeout(() => {
-          expansion.classList.remove('expanded-grid');
-          setTimeout(animate, 20000); // Mantiene cerrado 6s
-        }, 200);
-      }
-    }
-
-    // Iniciar a los 2 segundos de carga
-    setTimeout(animate, 2000);
   }
-
-  document.addEventListener('astro:page-load', initNavbar);
+  document.addEventListener('astro:page-load', markActive);
 </script>

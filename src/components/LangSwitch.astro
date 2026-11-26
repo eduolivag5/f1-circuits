@@ -1,0 +1,44 @@
+---
+/** Selector de idioma: enlaza a la misma página en el otro idioma. */
+import { getLang, switchLangPath, LANGS } from '../i18n/utils';
+import { ui } from '../i18n/ui';
+
+const lang = getLang(Astro.currentLocale);
+---
+
+<div class="flex items-center text-[10px] font-bold uppercase tracking-[0.15em]" role="group" aria-label="Idioma / Language">
+  {LANGS.map((code, i) => (
+    <>
+      {i > 0 && <span class="text-white/20 px-1">/</span>}
+      {code === lang ? (
+        <span class="text-white" aria-current="true">{code}</span>
+      ) : (
+        <a
+          href={switchLangPath(Astro.url.pathname, code)}
+          hreflang={code}
+          lang={code}
+          title={ui[code]['nav.switchTo']}
+          data-lang-switch={code}
+          data-astro-prefetch="false"
+          class="text-white/40 hover:text-f1-red transition-colors"
+        >
+          {code}
+        </a>
+      )}
+    </>
+  ))}
+</div>
+
+<script>
+  // La barra de navegación persiste entre páginas del mismo idioma, así que el enlace del
+  // selector se recalcula en cada navegación para apuntar a la página actual.
+  function updateLangLinks() {
+    const path = location.pathname.replace(/\/$/, '') || '/';
+    const base = path.replace(/^\/en(?=\/|$)/, '') || '/';
+    document.querySelectorAll<HTMLAnchorElement>('[data-lang-switch]').forEach((a) => {
+      const to = a.dataset.langSwitch;
+      a.href = (to === 'es' ? base : base === '/' ? '/en/' : `/en${base}`) + location.hash;
+    });
+  }
+  document.addEventListener('astro:page-load', updateLangLinks);
+</script>

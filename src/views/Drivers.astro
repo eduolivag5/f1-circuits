@@ -1,0 +1,51 @@
+---
+import Layout from '../layouts/Layout.astro';
+import TeamBand from '../components/TeamBand.astro';
+import PageHeader from '../components/PageHeader.astro';
+import { getDrivers, getTeams } from '../data/api';
+import { getLang, useTranslations, localizePath } from '../i18n/utils';
+
+const lang = getLang(Astro.currentLocale);
+const t = useTranslations(lang);
+const l = (path: string) => localizePath(path, lang);
+const [DRIVERS, TEAMS] = await Promise.all([getDrivers(), getTeams()]);
+
+const driversByTeam = DRIVERS.reduce((acc, driver) => {
+    (acc[driver.teamId] ||= []).push(driver);
+    return acc;
+}, {} as Record<string, typeof DRIVERS>);
+
+const sortedTeamIds = Object.keys(driversByTeam)
+    .filter((id) => TEAMS[id])
+    .sort((a, b) => TEAMS[a].position - TEAMS[b].position);
+---
+
+<Layout title={t('drivers.pageTitle')}>
+    <PageHeader
+        title={t('drivers.title')}
+        subtitle={t('drivers.subtitle')}
+        kicker={t('drivers.kicker', { drivers: DRIVERS.length, teams: sortedTeamIds.length })}
+    />
+
+    <!-- Índice rápido de equipos -->
+    <nav class="wrap mb-4 flex flex-wrap gap-1" aria-label={t('drivers.teamsNav')}>
+        {sortedTeamIds.map((id) => (
+            <a href={`#team-${id}`} class="flex items-center gap-1.5 px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.2em] bg-white/[0.04] hover:bg-white/[0.1] transition-colors">
+                <span class="w-1.5 h-1.5" style={`background: ${TEAMS[id].baseColor}`}></span>{TEAMS[id].name}
+            </a>
+        ))}
+    </nav>
+
+    <!-- Dos equipos por fila en pantallas grandes -->
+    <div class="wrap grid grid-cols-1 xl:grid-cols-2 gap-x-8">
+        {sortedTeamIds.map((teamId) => (
+            <div id={`team-${teamId}`} class="team-item cv-auto scroll-mt-24 min-w-0">
+                <TeamBand team={TEAMS[teamId]} drivers={driversByTeam[teamId]} />
+            </div>
+        ))}
+    </div>
+</Layout>
+
+<style>
+    .team-item { content-visibility: auto; contain-intrinsic-size: auto 220px; }
+</style>

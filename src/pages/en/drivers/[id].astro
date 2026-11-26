@@ -1,0 +1,11 @@
+---
+// El contenido está en src/views/Driver.astro (compartido por ambos idiomas)
+import Driver from '../../../views/Driver.astro';
+import { driverPaths } from '../../../views/paths';
+
+export function getStaticPaths() {
+  return driverPaths();
+}
+---
+
+<Driver {...Astro.props} />

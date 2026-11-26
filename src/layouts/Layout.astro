@@ -1,75 +1,228 @@
 ---
 import { ClientRouter } from 'astro:transitions';
+// Tipografías: Formula1 solo para títulos; Titillium Web para texto; JetBrains Mono para datos
+import '@fontsource/titillium-web/400.css';
+import '@fontsource/titillium-web/600.css';
+import '@fontsource/titillium-web/700.css';
+import '@fontsource/titillium-web/700-italic.css';
+import '@fontsource-variable/jetbrains-mono';
 import '../styles/global.css';
 import Navbar from '../components/Navbar.astro';
-import Footer from '../components/Footer.astro';
+import { getLang, switchLangPath, LANGS } from '../i18n/utils';
 
 interface Props {
     title: string;
 }
 
 const { title } = Astro.props;
-const isHome = Astro.url.pathname === "/" || Astro.url.pathname === "/index.html";
+const lang = getLang(Astro.currentLocale);
+// Versiones de esta página en cada idioma (para buscadores)
+const alternates = LANGS.map((l) => ({ lang: l, href: new URL(switchLangPath(Astro.url.pathname, l), Astro.site ?? Astro.url).pathname }));
 
-const videoSrc = "/videos/hero-f1.mp4"; 
+// La transición de página (deslizamiento) se define en global.css sobre la raíz:
+// su instantánea es del tamaño de la ventana, no de toda la página.
 ---
 
 <!doctype html>
-<html lang="es" class="w-full overflow-x-hidden">
+<html lang={lang} class="w-full overflow-x-hidden">
     <head>
         <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <title>{title} | F1 2026</title>
+        {alternates.map((a) => <link rel="alternate" hreflang={a.lang} href={a.href} />)}
         <ClientRouter />
         <link rel="preload" href="/fonts/Formula1-Bold_web_0.ttf" as="font" type="font/ttf" crossorigin="anonymous" />
         <link rel="preload" href="/fonts/Formula1-Regular_web_0.ttf" as="font" type="font/ttf" crossorigin="anonymous" />
+        <link rel="preload" href="/fonts/Formula1-Wide_web_0.ttf" as="font" type="font/ttf" crossorigin="anonymous" />
     </head>
-    <body class="bg-[#050505] text-white font-f1 antialiased selection:bg-[#e10600] m-0 p-0 w-full min-h-screen overflow-x-hidden">
+    <!-- En móvil se reserva espacio abajo para la barra de pestañas -->
+    <body class="bg-carbon m-0 p-0 pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0 w-full min-h-screen overflow-x-hidden">
+
+        <!-- Barra de carga entre páginas -->
+        <div id="pit-bar" class="h-[3px] bg-f1-red fixed top-0 left-0 right-0 z-[100] origin-left scale-x-0 pointer-events-none" transition:persist></div>
 
         <Navbar />
 
-        <main class:list={[
-            "relative z-10 w-full m-0 p-0 ", 
-            isHome ? "block" : "pt-24 md:pt-32 px-4 max-w-6xl mx-auto"
-        ]}>
+        <main class="relative z-10 w-full pb-16">
             <slot />
         </main>
 
-        <Footer />
 
-        <style is:global>
-            /* Reset agresivo para evitar espacios laterales */
-            *, *::before, *::after {
-                box-sizing: border-box;
+        <script>
+            // --- Transiciones "morph" bajo demanda ---
+            // En las listas (pilotos, clasificación, calendario…) los elementos llevan
+            // data-vt-name en vez de un view-transition-name fijo: así el navegador solo
+            // captura el elemento pulsado y no decenas de capas en cada navegación.
+            const VT_SELECTOR = '[data-vt-name]';
+
+            /** Nombres de transición activos en la página actual (fijos de Astro + dinámicos). */
+            function activeTransitionNames(): Set<string> {
+                const names = new Set<string>();
+                document.querySelectorAll<HTMLElement>('[data-astro-transition-scope], ' + VT_SELECTOR).forEach((el) => {
+                    const name = el.style.viewTransitionName || getComputedStyle(el).viewTransitionName;
+                    if (name && name !== 'none' && !name.startsWith('astro-')) names.add(name);
+                });
+                return names;
             }
 
-            html, body {
-                margin: 0;
-                padding: 0;
-                width: 100%;
-                max-width: 100vw;
-                background-color: #050505; /* Asegura el fondo negro */
+            document.addEventListener('astro:before-preparation', (event) => {
+                // Ida: solo el elemento pulsado recibe su nombre de transición
+                document.querySelectorAll<HTMLElement>(VT_SELECTOR).forEach((el) => (el.style.viewTransitionName = ''));
+                const source = (event as Event & { sourceElement?: Element }).sourceElement;
+                // Si el enlace pulsado está dentro de un bloque con data-vt-scope (p. ej. las acciones
+                // rápidas del calendario), se usan los elementos con nombre de todo el bloque
+                const scope = source?.closest('[data-vt-scope]') ?? source;
+                scope?.querySelectorAll<HTMLElement>(VT_SELECTOR).forEach((el) => {
+                    el.style.viewTransitionName = el.dataset.vtName!;
+                });
+            });
+
+            // Decodificar las imágenes de la parte visible de la página nueva antes de que
+            // empiece la transición: si no, el navegador las decodifica de golpe al capturarla
+            // y ese frame se congela. Máximo 300 ms de espera.
+            document.addEventListener('astro:before-preparation', (event) => {
+                const e = event as Event & { loader: () => Promise<void>; newDocument: Document };
+                const load = e.loader;
+                e.loader = async () => {
+                    await load();
+                    // Las primeras imágenes de la página son las de la parte visible
+                    const imgs = [...e.newDocument.querySelectorAll<HTMLImageElement>('main img[src]')].slice(0, 12);
+                    const decodes = imgs.map((img) => {
+                        const pre = new Image();
+                        pre.src = new URL(img.getAttribute('src')!, location.href).href;
+                        return pre.decode().catch(() => {});
+                    });
+                    await Promise.race([Promise.all(decodes), new Promise((r) => setTimeout(r, 300))]);
+                };
+            });
+
+            // View Transition en curso: las animaciones de datos esperan a que termine
+            let currentTransition: ViewTransition | undefined;
+
+            document.addEventListener('astro:before-swap', (event) => {
+                currentTransition = (event as Event & { viewTransition?: ViewTransition }).viewTransition;
+                // Vuelta: en la página nueva, solo se nombran los elementos que existían en la anterior
+                const names = activeTransitionNames();
+                const newDoc = (event as Event & { newDocument: Document }).newDocument;
+                newDoc.querySelectorAll<HTMLElement>(VT_SELECTOR).forEach((el) => {
+                    if (names.has(el.dataset.vtName!)) el.style.viewTransitionName = el.dataset.vtName!;
+                });
+            });
+
+            // --- Barra de carga durante la navegación ---
+            const bar = () => document.getElementById('pit-bar');
+            document.addEventListener('astro:before-preparation', () => {
+                const b = bar();
+                if (!b) return;
+                b.style.transition = 'transform 1.2s cubic-bezier(0.16, 1, 0.3, 1)';
+                b.style.transform = 'scaleX(0.7)';
+            });
+            document.addEventListener('astro:after-swap', () => {
+                // Los bloques "reveal" que contienen el elemento morph deben estar visibles
+                // antes de que la View Transition capture la página nueva
+                // (solo se miran los contenedores de los elementos con nombre, no todos)
+                document.querySelectorAll<HTMLElement>('[data-vt-name][style*="view-transition-name"], [data-astro-transition-scope]').forEach((named) => {
+                    // Un contenedor con content-visibility:auto recién insertado se considera
+                    // fuera de pantalla y el navegador no capturaría el elemento: se fuerza visible
+                    const cv = named.closest<HTMLElement>('.cv-auto');
+                    if (cv) {
+                        cv.style.contentVisibility = 'visible';
+                        setTimeout(() => (cv.style.contentVisibility = ''), 1000);
+                    }
+                    const el = named.closest<HTMLElement>('[data-reveal]:not(.is-visible)');
+                    if (!el) return;
+                    // Se muestra ya en su estado final (sin transiciones, tampoco en sus barras o
+                    // contadores) para que lo capturado en la transición coincida con lo que queda después
+                    el.classList.add('reveal-instant', 'is-visible');
+                    el.querySelectorAll<HTMLElement>('[data-countup]').forEach((c) => (c.dataset.counted = '1'));
+                    const done = () => el.classList.remove('reveal-instant');
+                    (currentTransition?.finished ?? Promise.resolve()).then(done, done);
+                });
+                const b = bar();
+                if (!b) return;
+                b.style.transition = 'transform 0.3s ease-out, opacity 0.4s ease 0.3s';
+                b.style.transform = 'scaleX(1)';
+                b.style.opacity = '0';
+                setTimeout(() => {
+                    b.style.transition = 'none';
+                    b.style.transform = 'scaleX(0)';
+                    b.style.opacity = '1';
+                }, 750);
+            });
+
+            // --- Contador numérico animado ---
+            function countUp(el: HTMLElement) {
+                const target = Number(el.dataset.countup);
+                if (!Number.isFinite(target) || el.dataset.counted) return;
+                el.dataset.counted = '1';
+                const start = performance.now();
+                const duration = 900;
+                const tick = (now: number) => {
+                    const p = Math.min((now - start) / duration, 1);
+                    el.textContent = String(Math.round(target * (1 - Math.pow(1 - p, 4))));
+                    if (p < 1) requestAnimationFrame(tick);
+                };
+                requestAnimationFrame(tick);
             }
 
-            @font-face {
-                font-family: 'Formula1';
-                src: url('/fonts/Formula1-Bold.woff2') format('woff2');
-                font-weight: bold; font-style: normal; font-display: swap;
-            }
-            @font-face {
-                font-family: 'Formula1';
-                src: url('/fonts/Formula1-Regular.woff2') format('woff2');
-                font-weight: normal; font-style: normal; font-display: swap;
+            // --- Cuenta atrás hasta la próxima sesión ---
+            let countdownTimer: number | undefined;
+            function startCountdowns() {
+                clearInterval(countdownTimer);
+                const nodes = document.querySelectorAll<HTMLElement>('[data-countdown]');
+                if (!nodes.length) return;
+                const pad = (n: number) => String(n).padStart(2, '0');
+                const update = () => {
+                    nodes.forEach((node) => {
+                        const diff = new Date(node.dataset.countdown!).getTime() - Date.now();
+                        const parts = diff > 0
+                            ? [Math.floor(diff / 864e5), Math.floor(diff / 36e5) % 24, Math.floor(diff / 6e4) % 60, Math.floor(diff / 1e3) % 60]
+                            : [0, 0, 0, 0];
+                        node.querySelectorAll<HTMLElement>('[data-unit]').forEach((u, i) => (u.textContent = pad(parts[i])));
+                        if (diff <= 0) node.dataset.live = 'true';
+                    });
+                };
+                update();
+                countdownTimer = window.setInterval(update, 1000);
             }
 
-            body {
-                scrollbar-gutter: stable;
+            // --- Aparición al hacer scroll ---
+            function initReveal() {
+                const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+                // Los contadores ya visibles conservan su valor: animarlos lo pondría a 0 de golpe
+                document.querySelectorAll<HTMLElement>('[data-countup]').forEach((c) => {
+                    if (!c.closest('[data-reveal]:not(.is-visible)')) c.dataset.counted = '1';
+                });
+                const items = document.querySelectorAll<HTMLElement>('[data-reveal], [data-countup]:not([data-counted])');
+                if (reduce || !('IntersectionObserver' in window)) {
+                    items.forEach((el) => {
+                        el.classList.add('is-visible');
+                        if (el.dataset.countup) el.textContent = el.dataset.countup;
+                    });
+                    return;
+                }
+                const io = new IntersectionObserver((entries) => {
+                    entries.forEach((entry) => {
+                        if (!entry.isIntersecting) return;
+                        const el = entry.target as HTMLElement;
+                        el.classList.add('is-visible');
+                        if (el.dataset.countup) countUp(el);
+                        io.unobserve(el);
+                    });
+                }, { threshold: 0.15, rootMargin: '0px 0px -5% 0px' });
+                items.forEach((el) => io.observe(el));
             }
 
-            ::-webkit-scrollbar { width: 6px; }
-            ::-webkit-scrollbar-track { background: #050505; }
-            ::-webkit-scrollbar-thumb { background: #e10600; border-radius: 10px; }
-        </style>
+            document.addEventListener('astro:page-load', async () => {
+                startCountdowns();
+                // Si se llega navegando, las animaciones de datos empiezan cuando termina la
+                // transición: así se ven una sola vez y nunca a medias durante el deslizamiento
+                const transition = currentTransition;
+                currentTransition = undefined;
+                if (transition) await transition.finished.catch(() => {});
+                initReveal();
+            });
+        </script>
     </body>
 </html>

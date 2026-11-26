@@ -1,0 +1,274 @@
+---
+import PageHeader from '../components/PageHeader.astro';
+import Flag from '../components/Flag.astro';
+import { getNextRace, getSeasonResults, getTeams, isRaceFinished } from '../data/api';
+import Layout from '../layouts/Layout.astro';
+import { getLang, useTranslations, localizePath, LOCALE_TAG } from '../i18n/utils';
+
+const lang = getLang(Astro.currentLocale);
+const t = useTranslations(lang);
+const l = (path: string) => localizePath(path, lang);
+const [{ calendar: CIRCUITS, index: nextIndex, seasonOver }, results, TEAMS] = await Promise.all([getNextRace(lang), getSeasonResults(), getTeams()]);
+const now = new Date();
+const done = CIRCUITS.filter((c) => isRaceFinished(c, now)).length;
+
+// Agrupar por mes
+const monthOf = (c: (typeof CIRCUITS)[number]) =>
+    c.raceDate
+        ? new Date(c.raceDate).toLocaleDateString(LOCALE_TAG[lang], { month: 'long', timeZone: 'UTC' })
+        : c.date.split(' ').pop()!;
+
+// Ancho de cada botón de acción rápida (px); el script lo usa para calcular el recorrido
+const ACTION_WIDTH = 92;
+---
+
+<Layout title={t('calendar.pageTitle')}>
+    <PageHeader
+        title={t('calendar.title')}
+        subtitle={t('calendar.subtitle')}
+        kicker={t('calendar.kicker', { done, total: CIRCUITS.length })}
+    />
+
+    <!-- Progreso de la temporada -->
+    <div class="wrap mb-8">
+        <div class="relative h-1.5 bg-white/[0.06]">
+            <div class="absolute inset-y-0 left-0 bg-f1-red" style={`width: ${(done / CIRCUITS.length) * 100}%`}></div>
+        </div>
+        <p class="swipe-hint mt-3 items-center gap-2 text-[10px] text-white/40">
+            <svg class="w-4 h-4 text-f1-red" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
+            {t('calendar.swipeHint')}
+        </p>
+    </div>
+
+    <ol class="wrap">
+        {CIRCUITS.map((circuit, index) => {
+            const isPast = isRaceFinished(circuit, now);
+            const isNext = index === nextIndex && !seasonOver;
+            // Carrera disputada con resultados: la fila enlaza a resultados
+            const winner = isPast ? results.get(circuit.round)?.race[0] : undefined;
+            const resultsHref = winner ? l(`/resultados/${circuit.id}`) : null;
+            const circuitHref = l(`/circuit/${circuit.id}`);
+            const href = resultsHref ?? circuitHref;
+            const actionsWidth = (resultsHref ? 2 : 1) * ACTION_WIDTH;
+            const month = monthOf(circuit);
+            const newMonth = index === 0 || monthOf(CIRCUITS[index - 1]) !== month;
+            return (
+                <li class="race-item cv-auto">
+                    {newMonth && (
+                        <p class="flex items-center gap-3 pt-5 pb-2 text-[9px] font-bold uppercase tracking-[0.3em] text-white/30">
+                            {month}<span class="flex-1 h-px bg-white/10"></span>
+                        </p>
+                    )}
+
+                    <!-- Fila deslizable: las acciones rápidas quedan detrás -->
+                    <div class="swipe relative overflow-hidden border-b border-white/[0.06]" data-swipe data-vt-scope style={`--actions: ${actionsWidth}px`}>
+                        <div class="absolute inset-y-0 right-0 flex" aria-label={t('calendar.quickActions')}>
+                            {resultsHref && (
+                                <a href={resultsHref} tabindex="-1" class="swipe-action flex flex-col items-center justify-center gap-1 bg-f1-red text-white" style={`width: ${ACTION_WIDTH}px`}>
+                                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21V9h6v12M3 21v-7h6M15 21v-5h6v5M2 21h20" /></svg>
+                                    <span class="text-[9px] font-bold uppercase tracking-wider text-center leading-tight px-1">{t('calendar.viewResults')}</span>
+                                </a>
+                            )}
+                            <a href={circuitHref} tabindex="-1" class="swipe-action flex flex-col items-center justify-center gap-1 bg-panel text-white" style={`width: ${ACTION_WIDTH}px`}>
+                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11Z" /><circle cx="12" cy="10" r="2.5" /></svg>
+                                <span class="text-[9px] font-bold uppercase tracking-wider text-center leading-tight px-1">{t('calendar.viewCircuit')}</span>
+                            </a>
+                        </div>
+
+                        <div class:list={['swipe-front relative', isNext ? 'bg-f1-red' : 'bg-carbon']}>
+                            <a
+                                href={href}
+                                data-astro-prefetch="hover"
+                                draggable="false"
+                                class:list={[
+                                    'race-row group grid items-center gap-x-4 py-2.5 pl-3 pr-12 transition-colors duration-150',
+                                    !isNext && 'hover:bg-white/[0.04]',
+                                ]}
+                            >
+                                <span class:list={[
+                                    'font-mono font-semibold text-lg leading-none',
+                                    isPast ? 'text-white/25' : isNext ? 'text-white' : 'text-f1-red',
+                                ]}>
+                                    {String(circuit.round).padStart(2, '0')}
+                                </span>
+
+                                <span class="min-w-0">
+                                    <h2
+                                        class:list={['font-bold uppercase text-sm md:text-base leading-tight truncate tracking-wide', isPast && 'text-white/50']}
+                                        data-vt-name={`title-${circuit.id}`}
+                                    >
+                                        {circuit.name}
+                                    </h2>
+                                    <span class:list={['flex items-center gap-1.5 text-[9px] uppercase tracking-[0.2em]', isNext ? 'text-white/75' : 'text-white/35']}>
+                                        <Flag code={circuit.countryCode} label={circuit.country} class={isPast ? 'opacity-60' : ''} />{circuit.location}
+                                    </span>
+                                </span>
+
+                                <span class:list={['hidden sm:flex items-center gap-2 text-[11px] font-mono whitespace-nowrap', isNext ? 'text-white' : isPast ? 'text-white/35' : 'text-white/70']}>
+                                    {circuit.sprint && <span class:list={['px-1.5 py-0.5 text-[8px]', isNext ? 'bg-carbon text-white' : 'bg-f1-red/90 text-white']}>{t('common.sprint').toUpperCase()}</span>}
+                                    {isNext && <span class="px-1.5 py-0.5 text-[8px] bg-carbon text-white">{t('calendar.nextBadge')}</span>}
+                                    {winner && (
+                                        <span class="flex items-center gap-1.5 px-1.5 py-0.5 bg-white/[0.06] text-white/80 text-[10px] font-bold" title={winner.name}>
+                                            <span class="w-[3px] h-3" style={`background: ${TEAMS[winner.teamId]?.baseColor ?? '#888'}`}></span>P1 {winner.code}
+                                        </span>
+                                    )}
+                                    {circuit.date}
+                                </span>
+
+                                <span class="hidden md:flex items-center justify-end w-20 h-9">
+                                    {circuit.trackImage && (
+                                        <img
+                                            src={circuit.trackImage}
+                                            alt={t('common.trackOf', { name: circuit.name })}
+                                            loading="lazy"
+                                            decoding="async"
+                                            draggable="false"
+                                            class:list={[
+                                                'h-full w-auto object-contain brightness-0 invert transition-opacity duration-150',
+                                                isNext ? 'opacity-90' : 'opacity-25 group-hover:opacity-80',
+                                            ]}
+                                            data-vt-name={`track-${circuit.id}`}
+                                        />
+                                    )}
+                                </span>
+                            </a>
+
+                            <!-- Botón para abrir las acciones sin deslizar (escritorio y accesibilidad) -->
+                            <button
+                                type="button"
+                                class:list={['swipe-toggle absolute inset-y-0 right-0 w-11 flex items-center justify-center transition-colors duration-150', isNext ? 'text-white hover:bg-black/10' : 'text-f1-red hover:bg-white/[0.06]']}
+                                aria-label={t('calendar.quickActions')}
+                                aria-expanded="false"
+                            >
+                                <svg class="swipe-chevron w-4 h-4 transition-transform duration-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M15 6l-6 6 6 6" /></svg>
+                            </button>
+                        </div>
+                    </div>
+                </li>
+            );
+        })}
+    </ol>
+</Layout>
+
+<style>
+    .race-row { grid-template-columns: 2.5rem minmax(0, 1fr); }
+    @media (min-width: 640px) {
+        .race-row { grid-template-columns: 2.75rem minmax(0, 1fr) auto; }
+    }
+    @media (min-width: 768px) {
+        .race-row { grid-template-columns: 3rem minmax(0, 1fr) auto 5rem; }
+    }
+    /* El navegador no pinta las filas fuera de pantalla */
+    .race-item { content-visibility: auto; contain-intrinsic-size: auto 60px; }
+
+    /* Deslizamiento: solo transform (GPU). Mientras se arrastra, sin transición para seguir al dedo */
+    .swipe-front {
+        transform: translateX(var(--x, 0px));
+        transition: transform 0.35s var(--ease-race);
+        touch-action: pan-y;
+    }
+    .swipe.dragging .swipe-front { transition: none; }
+    .swipe.open .swipe-chevron { transform: rotate(180deg); }
+    .swipe-action { transition: filter 0.15s; }
+    .swipe-action:hover { filter: brightness(1.15); }
+
+    /* La pista para deslizar solo se muestra en pantallas táctiles */
+    .swipe-hint { display: none; }
+    @media (hover: none) and (pointer: coarse) {
+        .swipe-hint { display: flex; }
+    }
+</style>
+
+<script>
+    function initSwipeRows() {
+        const rows = [...document.querySelectorAll<HTMLElement>('[data-swipe]')];
+        if (!rows.length) return;
+
+        const width = (row: HTMLElement) => parseFloat(getComputedStyle(row).getPropertyValue('--actions')) || 92;
+        const setX = (row: HTMLElement, x: number) => row.querySelector<HTMLElement>('.swipe-front')!.style.setProperty('--x', `${x}px`);
+        const setOpen = (row: HTMLElement, open: boolean) => {
+            row.classList.toggle('open', open);
+            setX(row, open ? -width(row) : 0);
+            row.querySelector('.swipe-toggle')?.setAttribute('aria-expanded', String(open));
+            row.querySelectorAll<HTMLAnchorElement>('.swipe-action').forEach((a) => (a.tabIndex = open ? 0 : -1));
+        };
+        const closeOthers = (except?: HTMLElement) => rows.forEach((r) => r !== except && r.classList.contains('open') && setOpen(r, false));
+
+        rows.forEach((row) => {
+            const front = row.querySelector<HTMLElement>('.swipe-front')!;
+            const link = front.querySelector<HTMLAnchorElement>('a')!;
+            let startX = 0, startY = 0, base = 0, x = 0, pointerId = -1;
+            let mode: 'idle' | 'pending' | 'swipe' | 'scroll' = 'idle';
+            let suppressClick = false;
+
+            front.addEventListener('pointerdown', (e) => {
+                if (e.button !== 0 || (e.target as Element).closest('.swipe-toggle')) return;
+                startX = e.clientX; startY = e.clientY; pointerId = e.pointerId;
+                base = row.classList.contains('open') ? -width(row) : 0;
+                x = base; mode = 'pending'; suppressClick = false;
+            });
+
+            front.addEventListener('pointermove', (e) => {
+                if (e.pointerId !== pointerId || mode === 'idle' || mode === 'scroll') return;
+                const dx = e.clientX - startX, dy = e.clientY - startY;
+                if (mode === 'pending') {
+                    // Se decide la dirección tras unos píxeles: horizontal = deslizar, vertical = scroll
+                    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+                    if (Math.abs(dy) > Math.abs(dx)) { mode = 'scroll'; return; }
+                    mode = 'swipe';
+                    closeOthers(row);
+                    row.classList.add('dragging');
+                    front.setPointerCapture(pointerId);
+                }
+                const max = width(row);
+                x = Math.min(0, Math.max(-max, base + dx));
+                // Resistencia elástica más allá de los límites
+                const over = base + dx;
+                if (over > 0) x = over * 0.25;
+                else if (over < -max) x = -max + (over + max) * 0.25;
+                setX(row, x);
+            });
+
+            const end = (e: PointerEvent) => {
+                if (e.pointerId !== pointerId) return;
+                if (mode === 'swipe') {
+                    suppressClick = true;
+                    row.classList.remove('dragging');
+                    setOpen(row, x < -width(row) / 2);
+                }
+                mode = 'idle'; pointerId = -1;
+            };
+            front.addEventListener('pointerup', end);
+            front.addEventListener('pointercancel', end);
+
+            // Tras deslizar no se navega; con la fila abierta, un toque la cierra
+            link.addEventListener('click', (e) => {
+                if (suppressClick || row.classList.contains('open')) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    if (!suppressClick) setOpen(row, false);
+                    suppressClick = false;
+                }
+            }, true);
+
+            row.querySelector<HTMLButtonElement>('.swipe-toggle')!.addEventListener('click', () => {
+                const open = !row.classList.contains('open');
+                closeOthers(row);
+                setOpen(row, open);
+            });
+        });
+
+        // Tocar fuera o hacer scroll cierra la fila abierta
+        const closeAll = (e: Event) => {
+            if (e.type === 'pointerdown' && (e.target as Element).closest('[data-swipe].open')) return;
+            closeOthers();
+        };
+        document.addEventListener('pointerdown', closeAll, { passive: true });
+        window.addEventListener('scroll', closeAll, { passive: true });
+        document.addEventListener('astro:before-swap', () => {
+            document.removeEventListener('pointerdown', closeAll);
+            window.removeEventListener('scroll', closeAll);
+        }, { once: true });
+    }
+    document.addEventListener('astro:page-load', initSwipeRows);
+</script>
